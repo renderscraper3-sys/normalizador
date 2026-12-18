@@ -11,12 +11,19 @@ from core import scraper_runner
 class SelectiveUrlQueueTests(unittest.TestCase):
     def test_non_url_deques_are_not_capped_or_deduplicated(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
-            queue = scraper_runner._BoundedUniqueDeque(maxlen=2)
+            queue = scraper_runner._BoundedUniqueDeque()
             queue.extend([b"", "", "aux", "aux", "other"])
         self.assertEqual(list(queue), [b"", "", "aux", "aux", "other"])
+        self.assertIsNone(queue.maxlen)
         self.assertFalse(queue.resumen_control()["es_cola_urls"])
         self.assertEqual(queue.resumen_control()["duplicadas_bloqueadas"], 0)
         self.assertEqual(queue.resumen_control()["descartadas_por_limite"], 0)
+
+    def test_non_url_deques_keep_their_native_explicit_maxlen(self):
+        queue = scraper_runner._BoundedUniqueDeque(maxlen=2)
+        queue.extend(["first", "second", "third"])
+        self.assertEqual(list(queue), ["second", "third"])
+        self.assertEqual(queue.maxlen, 2)
 
     def test_url_queue_is_bounded_deduplicated_and_blocks_external_hosts(self):
         with (
