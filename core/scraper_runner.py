@@ -49,11 +49,11 @@ _DEQUE_ORIGINAL = collections.deque
 _SQLITE_CONNECT_ORIGINAL = sqlite3.connect
 _COLAS_ACOTADAS = []
 _HOST_SCRAPER = str(os.environ.get("SCRAPER_DOMAIN", "") or "").strip().lower().removeprefix("www.")
-_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS * 10))
 try:
     _MAX_COLA_URLS = min(3000, max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "3000"))))
 except (TypeError, ValueError):
     _MAX_COLA_URLS = 3000
+_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS * 10))
 try:
     _MAX_EVENTOS = max(100, min(5000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
 except (TypeError, ValueError):
