@@ -1,6 +1,8 @@
 import unittest
 
-from core.semantic_quality import (\n    extraer_evidencia_semantica, validar_categoria_comercial, validar_campos_contra_evidencia\n)
+from core.semantic_quality import (
+    extraer_evidencia_semantica, validar_categoria_comercial, validar_campos_contra_evidencia
+)
 from core.validacion_producto import validar_producto_catalogo, validar_producto_ingesta
 
 
