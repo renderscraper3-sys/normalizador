@@ -32,7 +32,10 @@ class FakeQuery:
         return self
 
     def execute(self):
-        return SimpleNamespace(data=[])
+        # Las escrituras con returning="representation" deben simular filas confirmadas.
+        # Las consultas SELECT (sin payload de upsert) siguen devolviendo una lista vacía.
+        filas = self.payload if isinstance(self.payload, list) else []
+        return SimpleNamespace(data=filas)
 
 
 class FakeSupabase:
