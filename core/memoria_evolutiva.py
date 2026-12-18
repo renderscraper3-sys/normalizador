@@ -407,6 +407,7 @@ def cargar_progreso() -> Dict[str, Any]:
         "cola_ejecucion": [],
         "scrapers_cuarentena": {},
         "scrapers_reparaciones": {},
+        "generacion_fallida": {},
     }
     migrado = False
     with LOCK_ESTADO:
@@ -431,6 +432,45 @@ def cargar_progreso() -> Dict[str, Any]:
         progreso.setdefault("cola_ejecucion", [])
         progreso.setdefault("scrapers_cuarentena", {})
         progreso.setdefault("scrapers_reparaciones", {})
+        fallos_generacion = progreso.setdefault("generacion_fallida", {})
+        cuarentena = progreso.get("scrapers_cuarentena") or {}
+        # Reabrir una sola vez las cuarentenas heredadas del Guardián anterior:
+        # el nuevo ejecutor, la radiografía y la memoria cambiaron sustancialmente.
+        # Las cuarentenas creadas por el nuevo sistema no se tocan.
+        reabiertas = []
+        for dominio, registro in list(cuarentena.items()):
+            if not isinstance(registro, dict):
+                continue
+            motivo = str(registro.get("motivo") or "")
+            host = str(dominio or "").strip().lower().removeprefix("www.")
+            if (
+                "Se agotó el límite de reparaciones del Guardián" in motivo
+                and host
+                and host not in {str(x).strip().lower().removeprefix("www.") for x in validados}
+            ):
+                cuarentena.pop(dominio, None)
+                fallos_generacion.setdefault(host, {
+                    "dominio": host,
+                    "plataforma": "GENERAL",
+                    "intentos": 0,
+                    "ultimo_error": (
+                        motivo + " Detalles anteriores: "
+                        + json.dumps(registro.get("detalles") or {}, ensure_ascii=False)[:700]
+                    ),
+                    "huella_infraestructura": "",
+                    "ultima_falla": str(registro.get("actualizado_en") or ""),
+                    "reabierto_por_version": 1,
+                })
+                reabiertas.append(host)
+        if reabiertas:
+            print(
+                f"[MIGRACIÓN CUARENTENA] Se reabren {len(reabiertas)} tiendas "
+                "por mejoras del generador y del ejecutor: " + ", ".join(sorted(reabiertas)[:12]),
+                flush=True,
+            )
+            migrado = True
+        if migrado:
+            _escribir_json_atomico(PROGRESO_FILE, progreso)
     if migrado:
         guardar_estado_cloud("progreso_scrapers", progreso)
     return progreso
