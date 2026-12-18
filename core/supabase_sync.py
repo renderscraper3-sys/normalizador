@@ -45,7 +45,7 @@ CATEGORIAS_INVALIDAS_SYNC = CATEGORIAS_INVALIDAS
 MAX_REPETIDOS_PROPIOS = 120
 
 _CLIENTE_SB: Optional[Client] = None
-_STATS_SB = {"filas_subidas": 0, "filas_repetidas": 0, "lotes_enviados": 0}
+_STATS_SB = {"filas_subidas": 0, "filas_actualizadas": 0, "filas_repetidas": 0, "filas_existentes_otros": 0, "filas_marcadas_sincronizadas": 0, "lotes_enviados": 0}
 _REPETIDOS_PROPIOS_CONSECUTIVOS: Dict[str, int] = defaultdict(int)
 _MARGEN_TIENDA_CACHE: Dict[str, int] = {}
 _OBSERVACIONES_SYNC_DESHABILITADA = False
@@ -127,7 +127,10 @@ def obtener_estadisticas_supabase() -> Dict[str, int]:
     persistidas = obtener_metricas_corrida().get("supabase", {})
     return {
         "filas_subidas": int(persistidas.get("filas_subidas", 0)),
+        "filas_actualizadas": int(persistidas.get("filas_actualizadas", 0)),
         "filas_repetidas": int(persistidas.get("filas_repetidas", 0)),
+        "filas_existentes_otros": int(persistidas.get("filas_existentes_otros", 0)),
+        "filas_marcadas_sincronizadas": int(persistidas.get("filas_marcadas_sincronizadas", 0)),
         "lotes_enviados": int(persistidas.get("lotes_enviados", 0)),
     }
 
@@ -178,6 +181,31 @@ def _conectar_sqlite_sync(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, timeout=30.0)
     conn.execute("PRAGMA busy_timeout = 30000")
     return conn
+
+
+def _contar_pendientes_locales(db_path: str) -> Optional[int]:
+    """Cuenta pendientes sin bloquear la escritura del scraper activo."""
+    conn = None
+    try:
+        uri = "file:" + os.path.abspath(db_path).replace("?", "%3f") + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=1.0)
+        conn.execute("PRAGMA busy_timeout=1000")
+        existe = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='productos'"
+        ).fetchone()
+        if not existe:
+            return 0
+        columnas = {fila[1] for fila in conn.execute("PRAGMA table_info(productos)")}
+        if "sincronizado_supabase" not in columnas:
+            return int(conn.execute("SELECT COUNT(*) FROM productos").fetchone()[0])
+        return int(conn.execute(
+            "SELECT COUNT(*) FROM productos WHERE COALESCE(sincronizado_supabase, 0) = 0"
+        ).fetchone()[0])
+    except Exception:
+        return None
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @contextmanager
@@ -390,6 +418,12 @@ def _sincronizar_db_sqlite_a_supabase_impl(
 ) -> int:
     sb = obtener_cliente_supabase()
     if sb is None or not os.path.exists(db_path):
+        print(
+            f"[SUPABASE SYNC SKIP] tienda={tienda_origen or dominio_origen or 'desconocida'} "
+            f"db={os.path.basename(db_path)} cliente_disponible={sb is not None} "
+            f"db_existe={os.path.exists(db_path)}",
+            flush=True,
+        )
         return 0
 
     total_nuevos_reales = 0
@@ -408,6 +442,12 @@ def _sincronizar_db_sqlite_a_supabase_impl(
 
         lotes_procesados = 0
         max_lotes_por_sync = max(1, int(os.getenv("SUPABASE_MAX_LOTES_POR_SYNC", "4")))
+        print(
+            f"[SUPABASE SYNC START] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
+            f"db={os.path.basename(db_path)} batch_size={SUPABASE_BATCH_SIZE} "
+            f"max_lotes={max_lotes_por_sync}",
+            flush=True,
+        )
         while lotes_procesados < max_lotes_por_sync:
             filas = cur.execute(
                 """
@@ -425,6 +465,8 @@ def _sincronizar_db_sqlite_a_supabase_impl(
             candidatos_ar: Dict[str, Dict[str, Any]] = {}
             rowids_procesados: List[int] = []
             rechazados_lote = 0
+            filas_mercado_desconocido = 0
+            filas_fuera_ar = 0
 
             for rowid, ean, nombre, marca, cat1, cat2, precio, url, scraped_at in filas:
                 rowids_procesados.append(int(rowid))
@@ -494,11 +536,13 @@ def _sincronizar_db_sqlite_a_supabase_impl(
 
                 observacion["ean"] = ean_ok
                 if mercado == "UNKNOWN":
+                    filas_mercado_desconocido += 1
                     _guardar_observacion_local(conn, observacion, estado="REVISION")
                     continue
 
                 _guardar_observacion_local(conn, observacion, estado="PENDIENTE")
                 if mercado != "AR":
+                    filas_fuera_ar += 1
                     continue
 
                 candidatos_ar[ean_ok] = {
@@ -544,6 +588,8 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                 lote_actualizaciones: List[Dict[str, Any]] = []
                 nuevos_en_lote = 0
                 repetidos_propios_en_lote = 0
+                existentes_otros_sin_cambio = 0
+                actualizaciones_por_cambio_mercado = 0
 
                 for ean_k, item in candidatos_ar.items():
                     if ean_k not in existentes:
@@ -556,6 +602,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     if info_ex["mercado"] != "AR":
                         item["auditado"] = False
                         lote_actualizaciones.append(item)
+                        actualizaciones_por_cambio_mercado += 1
                         continue
 
                     precio_nuevo = item["precio"]
@@ -565,8 +612,11 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                         lote_actualizaciones.append(item)
                     if info_ex["tienda"] == tienda_norm and not cambio_precio:
                         repetidos_propios_en_lote += 1
+                    elif not cambio_precio:
+                        existentes_otros_sin_cambio += 1
 
                 confirmadas_nuevas = 0
+                confirmadas_actualizadas = 0
                 if lote_nuevos:
                     respuesta_nuevos = sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
                         lote_nuevos,
@@ -585,11 +635,13 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                         on_conflict="ean",
                         returning="representation",
                     ).execute()
-                    _contar_filas_upsert_confirmadas(
+                    confirmadas_actualizadas = _contar_filas_upsert_confirmadas(
                         respuesta_actualizaciones,
                         len(lote_actualizaciones),
                         SUPABASE_TABLA_PRODUCTOS,
                     )
+                    _STATS_SB["filas_actualizadas"] += confirmadas_actualizadas
+                    incrementar_metricas_corrida("supabase", {"filas_actualizadas": confirmadas_actualizadas})
                     _STATS_SB["lotes_enviados"] += 1
                     incrementar_metricas_corrida("supabase", {"lotes_enviados": 1})
 
@@ -615,6 +667,38 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     rowids_procesados,
                 )
                 conn.commit()
+                _STATS_SB["filas_marcadas_sincronizadas"] += len(rowids_procesados)
+                incrementar_metricas_corrida(
+                    "supabase", {"filas_marcadas_sincronizadas": len(rowids_procesados)}
+                )
+            pendientes_restantes = int(cur.execute(
+                "SELECT COUNT(*) FROM productos WHERE COALESCE(sincronizado_supabase, 0) = 0"
+            ).fetchone()[0])
+            _STATS_SB["filas_existentes_otros"] += existentes_otros_sin_cambio
+            if existentes_otros_sin_cambio:
+                incrementar_metricas_corrida(
+                    "supabase", {"filas_existentes_otros": existentes_otros_sin_cambio}
+                )
+            if rechazados_lote:
+                incrementar_metricas_corrida("supabase", {"filas_rechazadas_calidad": rechazados_lote})
+            if filas_mercado_desconocido:
+                incrementar_metricas_corrida("supabase", {"filas_mercado_desconocido": filas_mercado_desconocido})
+            if filas_fuera_ar:
+                incrementar_metricas_corrida("supabase", {"filas_fuera_ar": filas_fuera_ar})
+            print(
+                f"[SUPABASE SYNC BATCH] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
+                f"lote={lotes_procesados}/{max_lotes_por_sync} seleccionadas={len(filas)} "
+                f"candidatas_ar={len(candidatos_ar)} existentes={len(existentes)} "
+                f"nuevas_enviadas={len(lote_nuevos)} nuevas_confirmadas={confirmadas_nuevas} "
+                f"actualizaciones_enviadas={len(lote_actualizaciones)} "
+                f"actualizaciones_confirmadas={confirmadas_actualizadas} "
+                f"repetidos_misma_tienda={repetidos_propios_en_lote} "
+                f"existentes_otras_tiendas_sin_cambio={existentes_otros_sin_cambio} "
+                f"rechazadas_calidad={rechazados_lote} mercado_unknown={filas_mercado_desconocido} "
+                f"fuera_ar={filas_fuera_ar} marcadas_sync={len(rowids_procesados)} "
+                f"pendientes_restantes={pendientes_restantes}",
+                flush=True,
+            )
             if rechazados_lote:
                 total_rechazados_calidad += rechazados_lote
                 print(
@@ -652,6 +736,13 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                 pass
         return total_nuevos_reales
 
+    print(
+        f"[SUPABASE SYNC END] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
+        f"db={os.path.basename(db_path)} lotes_locales={lotes_procesados if 'lotes_procesados' in locals() else 0} "
+        f"nuevas_confirmadas={total_nuevos_reales} rechazadas_calidad={total_rechazados_calidad} "
+        f"resultado=ok",
+        flush=True,
+    )
     if total_rechazados_calidad:
         print(f"[CALIDAD RESUMEN] {tienda_norm or dominio_tienda}: {total_rechazados_calidad} filas en cuarentena; no se enviaron a productos.", flush=True)
     return total_nuevos_reales
@@ -785,13 +876,18 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
 
     total = 0
     activas_diferidas = 0
+    pendientes_diferidas = 0
     for db_path in sorted(glob.glob(os.path.join(OUT_DIR, "datos_*.db"))):
         tienda_slug = os.path.basename(db_path).replace("datos_", "").replace(".db", "")
         if tienda_slug in activos_slugs:
             activas_diferidas += 1
+            pendientes_locales = _contar_pendientes_locales(db_path)
+            if pendientes_locales is not None:
+                pendientes_diferidas += pendientes_locales
             print(
-                f"[SUPABASE SYNC] Diferida DB activa {tienda_slug}; "
-                "no se compite con el proceso que la está escribiendo.",
+                f"[SUPABASE SYNC DEFERRED] tienda={tienda_slug} "
+                f"pendientes_locales={pendientes_locales if pendientes_locales is not None else 'N/D'} "
+                "motivo=scraper_activo; se reintentara en proxima corrida.",
                 flush=True,
             )
             continue
@@ -811,6 +907,15 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
             "se reintentarán cuando ya no estén en ejecución.",
             flush=True,
         )
+    print(
+        f"[SUPABASE SYNC SUMMARY] nuevas_confirmadas={total} "
+        f"db_activas_diferidas={activas_diferidas} pendientes_en_diferidas={pendientes_diferidas} "
+        f"filas_subidas={_STATS_SB['filas_subidas']} filas_actualizadas={_STATS_SB['filas_actualizadas']} "
+        f"filas_repetidas_misma_tienda={_STATS_SB['filas_repetidas']} "
+        f"existentes_otras_tiendas={_STATS_SB['filas_existentes_otros']} "
+        f"lotes_remotos={_STATS_SB['lotes_enviados']}",
+        flush=True,
+    )
     exportar_observaciones_mercado_pendientes(OUT_DIR)
     return total
 
