@@ -341,6 +341,7 @@ class ScraperObservabilityTests(unittest.TestCase):
                 patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", script]),
             ):
                 self.assertEqual(scraper_runner.main(), 0)
+            self.assertIsNone(scraper_runner._RUTA_EVENTOS_COLA)
             estado = json.loads(Path(telemetry, "estado.json").read_text(encoding="utf-8"))
             self.assertEqual(estado["cola_control"]["limite_por_cola"], 3)
             self.assertEqual(estado["cola_control"]["pendientes_totales"], 3)

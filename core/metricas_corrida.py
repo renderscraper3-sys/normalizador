@@ -42,7 +42,7 @@ def _metricas_vacias() -> Dict[str, Any]:
     return {
         "run_id": RUN_ID,
         "gemini": {"llamadas": 0, "cache_hits": 0, "tokens_in": 0, "tokens_out": 0},
-        "supabase": {"filas_subidas": 0, "filas_repetidas": 0, "lotes_enviados": 0},
+        "supabase": {"filas_subidas": 0, "filas_actualizadas": 0, "filas_repetidas": 0, "filas_existentes_otros": 0, "filas_procesadas_localmente": 0, "filas_rechazadas_calidad": 0, "filas_mercado_desconocido": 0, "filas_fuera_ar": 0, "lotes_enviados": 0},
         "guardian": {"reparaciones_por_tienda": {}, "firmas_reparacion": {}},
     }
 
