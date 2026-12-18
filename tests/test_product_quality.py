@@ -214,7 +214,7 @@ class StoreOriginContextTests(unittest.TestCase):
         self.assertTrue(ok, mensaje)
         prompt = llamada.call_args.args[0]
         self.assertIn(
-            "DOMINIO DE LA TIENDA: https://tienda.example.com.ar/producto",
+            "DOMINIO DE ORIGEN: https://tienda.example.com.ar/producto",
             prompt,
         )
 
