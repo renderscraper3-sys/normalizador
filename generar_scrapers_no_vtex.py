@@ -321,7 +321,7 @@ def main() -> None:
                 f"continuar={cola_scraping > 0}",
                 flush=True,
             )
-            break
+            return
 
         if not ok:
             # No bloquear las otras tiendas por un único scraper fallido. El error queda
