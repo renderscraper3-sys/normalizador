@@ -283,7 +283,7 @@ class ScraperObservabilityTests(unittest.TestCase):
     def test_scraper_backup_does_not_guess_ambiguous_domain_without_evidence(self):
         metadata = supabase_sync._inferir_metadatos_scraper(
             "scraper_store_example_com_ar.py",
-            "import requests\\n",
+            "import requests\n",
         )
         self.assertIsNone(metadata["dominio"])
         self.assertIsNone(metadata["plataforma"])
@@ -351,18 +351,18 @@ class ScraperObservabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             helper = Path(tmp) / "dependency_queue_probe.py"
             helper.write_text(
-                "import collections\\n"
-                "dependency_queue = collections.deque()\\n",
+                "import collections\n"
+                "dependency_queue = collections.deque()\n",
                 encoding="utf-8",
             )
             scraper = Path(tmp) / "scraper_test.py"
             scraper.write_text(
-                "import sys\\n"
-                f"sys.path.insert(0, {tmp!r})\\n"
-                "from collections import deque\\n"
-                "import dependency_queue_probe\\n"
-                "cola = deque()\\n"
-                "cola.append('https://store.example.com.ar/producto/1')\\n",
+                "import sys\n"
+                f"sys.path.insert(0, {tmp!r})\n"
+                "from collections import deque\n"
+                "import dependency_queue_probe\n"
+                "cola = deque()\n"
+                "cola.append('https://store.example.com.ar/producto/1')\n",
                 encoding="utf-8",
             )
             telemetry = Path(tmp) / "telemetria"
