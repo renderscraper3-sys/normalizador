@@ -347,6 +347,83 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(estado["cola_control"]["pendientes_totales"], 3)
             self.assertEqual(estado["cola_control"]["descartadas_por_limite"], 1)
 
+    def test_runner_only_instruments_deques_imported_by_generated_scraper(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = Path(tmp) / "dependency_queue_probe.py"
+            helper.write_text(
+                "import collections\\n"
+                "dependency_queue = collections.deque()\\n",
+                encoding="utf-8",
+            )
+            scraper = Path(tmp) / "scraper_test.py"
+            scraper.write_text(
+                "import sys\\n"
+                f"sys.path.insert(0, {tmp!r})\\n"
+                "from collections import deque\\n"
+                "import dependency_queue_probe\\n"
+                "cola = deque()\\n"
+                "cola.append('https://store.example.com.ar/producto/1')\\n",
+                encoding="utf-8",
+            )
+            telemetry = Path(tmp) / "telemetria"
+            db = Path(tmp) / "datos.db"
+            env = {
+                "SCRAPER_DOMAIN": "store.example.com.ar",
+                "SCRAPER_ATTEMPT_ID": "test-scoped-deque",
+                "SCRAPER_RUN_ID": "unit-test",
+                "SCRAPER_TELEMETRY_DIR": str(telemetry),
+                "SCRAPER_DB_PATH": str(db),
+            }
+            with (
+                patch.dict(os.environ, env),
+                patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", str(scraper)]),
+            ):
+                self.assertEqual(scraper_runner.main(), 0)
+            estado = json.loads((telemetry / "estado.json").read_text(encoding="utf-8"))
+            self.assertEqual(estado["cola_control"]["deques_observados"], 1)
+            self.assertEqual(estado["cola_control"]["colas_creadas"], 1)
+            self.assertEqual(estado["cola_control"]["deques_no_url"], 0)
+
+    def test_queue_event_cap_keeps_aggregated_counts_and_redacted_samples(self):
+        old = (
+            scraper_runner._RUTA_EVENTOS_COLA,
+            scraper_runner._LOCK,
+            scraper_runner._EVENTOS_COLA_ESCRITOS,
+            scraper_runner._EVENTOS_COLA_OMITIDOS,
+            scraper_runner._EVENTOS_COLA_OMITIDOS_RESUMEN,
+            scraper_runner._MAX_EVENTOS_COLA,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                scraper_runner._RUTA_EVENTOS_COLA = Path(tmp) / "queue_events.jsonl"
+                scraper_runner._LOCK = __import__("threading").Lock()
+                scraper_runner._EVENTOS_COLA_ESCRITOS = 1
+                scraper_runner._EVENTOS_COLA_OMITIDOS = 0
+                scraper_runner._EVENTOS_COLA_OMITIDOS_RESUMEN = {
+                    "acciones": {}, "motivos": {}, "tipos_url": {}, "muestras": []
+                }
+                scraper_runner._MAX_EVENTOS_COLA = 1
+                scraper_runner._registrar_evento_cola(
+                    "rejected",
+                    "https://store.example.com.ar/producto/1?token=secret-value",
+                    "cola_llena",
+                )
+                resumen = scraper_runner._resumen_control_colas()
+                self.assertEqual(resumen["eventos_omitidos_por_cap"], 1)
+                self.assertEqual(resumen["eventos_omitidos_resumen"]["motivos"]["cola_llena"], 1)
+                muestra = resumen["eventos_omitidos_resumen"]["muestras"][0]
+                self.assertEqual(muestra["url_type"], "producto_probable")
+                self.assertNotIn("secret-value", muestra["url"])
+            finally:
+                (
+                    scraper_runner._RUTA_EVENTOS_COLA,
+                    scraper_runner._LOCK,
+                    scraper_runner._EVENTOS_COLA_ESCRITOS,
+                    scraper_runner._EVENTOS_COLA_OMITIDOS,
+                    scraper_runner._EVENTOS_COLA_OMITIDOS_RESUMEN,
+                    scraper_runner._MAX_EVENTOS_COLA,
+                ) = old
+
     def test_runner_blocks_external_urls_and_caps_total_unique_urls(self):
         with (
             patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com.ar"),
