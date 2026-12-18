@@ -131,6 +131,9 @@ def obtener_estadisticas_supabase() -> Dict[str, int]:
         "filas_repetidas": int(persistidas.get("filas_repetidas", 0)),
         "filas_existentes_otros": int(persistidas.get("filas_existentes_otros", 0)),
         "filas_marcadas_sincronizadas": int(persistidas.get("filas_marcadas_sincronizadas", 0)),
+        "filas_rechazadas_calidad": int(persistidas.get("filas_rechazadas_calidad", 0)),
+        "filas_mercado_desconocido": int(persistidas.get("filas_mercado_desconocido", 0)),
+        "filas_fuera_ar": int(persistidas.get("filas_fuera_ar", 0)),
         "lotes_enviados": int(persistidas.get("lotes_enviados", 0)),
     }
 
@@ -923,6 +926,7 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
         f"filas_subidas={_STATS_SB['filas_subidas']} filas_actualizadas={_STATS_SB['filas_actualizadas']} "
         f"filas_repetidas_misma_tienda={_STATS_SB['filas_repetidas']} "
         f"existentes_otras_tiendas={_STATS_SB['filas_existentes_otros']} "
+        f"filas_marcadas_sync={_STATS_SB['filas_marcadas_sincronizadas']} "
         f"lotes_remotos={_STATS_SB['lotes_enviados']}",
         flush=True,
     )
