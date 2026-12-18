@@ -75,7 +75,9 @@ BEGIN
       AND p.url IS NOT DISTINCT FROM (x.expected_source->>'url')
       AND p.tienda IS NOT DISTINCT FROM (x.expected_source->>'tienda')))
     AND lower(btrim(COALESCE(x.norm_cat1,''))) NOT LIKE ALL
-      (ARRAY['%temporada%','%verano%','%invierno%','%otoño%','%primavera%','%sale%','%oferta%','%black friday%']);
+      (ARRAY['%temporada%','%verano%','%invierno%','%otono%','%otoño%','%primavera%','%sale%','%oferta%','%black friday%','%cyber monday%','%coleccion%','%colección%','%liquidacion%','%liquidación%','%promocion%','%promoción%','%novedad%','%destacado%','%outlet%'])
+    AND lower(btrim(COALESCE(x.norm_cat2,''))) NOT LIKE ALL
+      (ARRAY['%temporada%','%verano%','%invierno%','%otono%','%otoño%','%primavera%','%sale%','%oferta%','%black friday%','%cyber monday%','%coleccion%','%colección%','%liquidacion%','%liquidación%','%promocion%','%promoción%','%novedad%','%destacado%','%outlet%']);
   GET DIAGNOSTICS v_count=ROW_COUNT; RETURN v_count;
 END; $$;
 REVOKE ALL ON FUNCTION public.aplicar_auditoria_lote(jsonb) FROM PUBLIC, anon, authenticated;
