@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import atexit
+import builtins
 import collections
 import hashlib
 import json
@@ -12,6 +13,7 @@ import sqlite3
 import sys
 import time
 import traceback
+import types
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
@@ -68,6 +70,9 @@ try:
 except (TypeError, ValueError):
     _MAX_EVENTOS_COLA = 50000
 _EVENTOS_COLA_OMITIDOS = 0
+_EVENTOS_COLA_OMITIDOS_RESUMEN: Dict[str, Any] = {
+    "acciones": {}, "motivos": {}, "tipos_url": {}, "muestras": []
+}
 
 
 def _ahora() -> str:
@@ -142,15 +147,26 @@ def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: An
     url = _extraer_url_cola(item)
     if not url:
         return
+    tipo_url = _clasificar_url_cola(url)
     if _EVENTOS_COLA_ESCRITOS >= _MAX_EVENTOS_COLA:
         _EVENTOS_COLA_OMITIDOS += 1
+        resumen = _EVENTOS_COLA_OMITIDOS_RESUMEN
+        for grupo, valor in (("acciones", accion), ("motivos", motivo or "sin_motivo"), ("tipos_url", tipo_url)):
+            conteos = resumen.setdefault(grupo, {})
+            conteos[valor] = int(conteos.get(valor, 0)) + 1
+        muestras = resumen.setdefault("muestras", [])
+        if len(muestras) < 12:
+            muestras.append({
+                "action": accion, "reason": motivo, "url_type": tipo_url,
+                "url": _url_cola_para_log(url),
+            })
         return
     pila = traceback.extract_stack(limit=8)
     origen = pila[-3] if len(pila) >= 3 else (pila[-2] if len(pila) >= 2 else None)
     evento = {
         "time": _ahora(), "event": "QUEUE_URL", "action": accion,
         "reason": motivo, "url": _url_cola_para_log(url),
-        "url_type": _clasificar_url_cola(url),
+        "url_type": tipo_url,
         "source_file": origen.filename if origen else "",
         "source_line": origen.lineno if origen else 0,
         "source_function": origen.name if origen else "",
@@ -550,6 +566,7 @@ def _resumen_control_colas():
         "aceptadas": sum(x["aceptadas"] for x in colas_url),
         "eventos_detallados_escritos": _EVENTOS_COLA_ESCRITOS,
         "eventos_omitidos_por_cap": _EVENTOS_COLA_OMITIDOS,
+        "eventos_omitidos_resumen": _EVENTOS_COLA_OMITIDOS_RESUMEN,
         "cap_eventos": _MAX_EVENTOS_COLA,
     }
 
@@ -618,7 +635,7 @@ class _CapturadorProgreso:
 
 
 def main() -> int:
-    global _LOCK, _RUTA_EVENTOS, _RUTA_EVENTOS_COLA, _EVENTOS_COLA_ESCRITOS, _EVENTOS_COLA_OMITIDOS, _DIR
+    global _LOCK, _RUTA_EVENTOS, _RUTA_EVENTOS_COLA, _EVENTOS_COLA_ESCRITOS, _EVENTOS_COLA_OMITIDOS, _EVENTOS_COLA_OMITIDOS_RESUMEN, _DIR
     if len(sys.argv) < 2:
         print("[TELEMETRIA] Uso: scraper_runner.py RUTA_SCRAPER [ARGS...]", flush=True)
         return 64
@@ -636,6 +653,7 @@ def main() -> int:
     _RUTA_EVENTOS_COLA = _DIR / "queue_events.jsonl"
     _EVENTOS_COLA_ESCRITOS = 0
     _EVENTOS_COLA_OMITIDOS = 0
+    _EVENTOS_COLA_OMITIDOS_RESUMEN = {"acciones": {}, "motivos": {}, "tipos_url": {}, "muestras": []}
     CONTADORES.update({k: 0 for k in CONTADORES})
 
     ESTADO.update({
@@ -682,17 +700,34 @@ def main() -> int:
     stdout_original = sys.stdout
     sys.stdout = _CapturadorProgreso(stdout_original)
     try:
-        # Los scrapers generados importan deque desde collections. Se sustituye
-        # solo durante su ejecución para imponer un límite real y deduplicación,
-        # sin depender de que Gemini obedezca el prompt.
+        # Interceptar collections solo para el módulo del scraper generado.
+        # Un parche global también captura deque internos de requests/urllib3/bs4,
+        # inflando "deques_no_url" y contaminando la telemetría de navegación.
         _COLAS_ACOTADAS.clear()
-        import bs4  # precarga dependencias antes de los parches temporales
-        collections.deque = _BoundedUniqueDeque
+        import bs4  # precarga dependencias antes del interceptor temporal
+        collections_proxy = types.ModuleType("collections")
+        collections_proxy.__dict__.update(collections.__dict__)
+        collections_proxy.deque = _BoundedUniqueDeque
+        import_original = builtins.__import__
+        script_path = os.path.abspath(script)
+
+        def importar_para_scraper(name, globals=None, locals=None, fromlist=(), level=0):
+            modulo = import_original(name, globals, locals, fromlist, level)
+            archivo_importador = (globals or {}).get("__file__", "")
+            if (
+                name == "collections"
+                and archivo_importador
+                and os.path.abspath(archivo_importador) == script_path
+            ):
+                return collections_proxy
+            return modulo
+
+        builtins.__import__ = importar_para_scraper
         sqlite3.connect = _conectar_sqlite_seguro
         try:
             runpy.run_path(script, run_name="__main__")
         finally:
-            collections.deque = _DEQUE_ORIGINAL
+            builtins.__import__ = import_original
             sqlite3.connect = _SQLITE_CONNECT_ORIGINAL
     except SystemExit as exc:
         valor = exc.code
