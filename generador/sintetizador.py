@@ -21,6 +21,119 @@ DEFAULT_MEMORIA: Dict[str, Any] = {
 }
 
 
+
+def normalizar_imports_urllib_locales(codigo: str) -> str:
+    """Mueve imports de urllib.parse dentro de funciones al módulo para evitar sombreado local."""
+    try:
+        arbol = ast.parse(codigo)
+    except SyntaxError:
+        return codigo
+
+    padres = {}
+    for padre in ast.walk(arbol):
+        for hijo in ast.iter_child_nodes(padre):
+            padres[hijo] = padre
+
+    nombres_modulo = set()
+    nombres_locales = []
+    lineas_a_eliminar = []
+    lineas = codigo.splitlines(keepends=True)
+
+    for nodo in ast.walk(arbol):
+        if not isinstance(nodo, ast.ImportFrom) or nodo.module != "urllib.parse":
+            continue
+        ancestro = padres.get(nodo)
+        dentro_funcion = False
+        while ancestro is not None:
+            if isinstance(ancestro, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                dentro_funcion = True
+                break
+            ancestro = padres.get(ancestro)
+
+        nombres = [f"{item.name} as {item.asname}" if item.asname else item.name for item in nodo.names]
+        if not dentro_funcion:
+            nombres_modulo.update(item.asname or item.name for item in nodo.names)
+            continue
+
+        # Solo mover imports que ocupan una línea independiente; otras formas se
+        # dejan intactas para no alterar expresiones o bloques de control.
+        linea = lineas[nodo.lineno - 1]
+        inicio_col = len(linea.encode("utf-8")[:nodo.col_offset].decode("utf-8"))
+        prefijo = linea[:inicio_col]
+        fin_col = len(linea.encode("utf-8")[:nodo.end_col_offset].decode("utf-8")) if nodo.end_lineno == nodo.lineno else None
+        if prefijo.strip() or (fin_col is not None and linea[fin_col:].strip() not in ("", "\n", "\r\n")):
+            continue
+        nombres_locales.extend(nombres)
+        lineas_a_eliminar.append((nodo.lineno, nodo.end_lineno))
+
+    if not nombres_locales:
+        return codigo
+
+    lineas_unicas = []
+    vistos = set(nombres_modulo)
+    for nombre in nombres_locales:
+        nombre_vinculado = nombre.split(" as ", 1)[-1].strip()
+        if nombre_vinculado not in vistos:
+            vistos.add(nombre_vinculado)
+            lineas_unicas.append(nombre)
+
+    for inicio, fin in sorted(lineas_a_eliminar, reverse=True):
+        del lineas[inicio - 1:fin]
+
+    try:
+        arbol_limpio = ast.parse("".join(lineas))
+    except SyntaxError:
+        return codigo
+
+    cuerpo = arbol_limpio.body
+    insercion_despues = 0
+    if cuerpo and isinstance(cuerpo[0], ast.Expr) and isinstance(
+        getattr(cuerpo[0], "value", None), ast.Constant
+    ) and isinstance(cuerpo[0].value.value, str):
+        insercion_despues = cuerpo[0].end_lineno
+
+    for nodo in cuerpo:
+        if isinstance(nodo, ast.ImportFrom) and nodo.module == "__future__":
+            insercion_despues = max(insercion_despues, nodo.end_lineno)
+
+    # No insertar antes de comentarios iniciales, shebang o coding cookie.
+    if cuerpo and insercion_despues == 0:
+        insercion_despues = min(nodo.lineno for nodo in cuerpo) - 1
+
+    if lineas_unicas:
+        sentencia = "from urllib.parse import " + ", ".join(lineas_unicas) + "\n"
+        lineas.insert(insercion_despues, sentencia)
+    return "".join(lineas)
+
+
+def validar_identificadores_python_ascii(codigo: str) -> None:
+    """Rechaza nombres de variables/funciones no ASCII para evitar Unicode look-alikes."""
+    try:
+        arbol = ast.parse(codigo)
+    except SyntaxError:
+        return
+
+    invalidos = set()
+    for nodo in ast.walk(arbol):
+        nombre = None
+        if isinstance(nodo, ast.Name):
+            nombre = nodo.id
+        elif isinstance(nodo, ast.arg):
+            nombre = nodo.arg
+        elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            nombre = nodo.name
+        elif isinstance(nodo, ast.alias) and nodo.asname:
+            nombre = nodo.asname
+        if nombre and not nombre.isascii():
+            invalidos.add(nombre)
+
+    if invalidos:
+        muestra = ", ".join(sorted(invalidos)[:8])
+        raise ValueError(
+            "Identificadores Python no ASCII; se rechaza para evitar nombres Unicode ambiguos: "
+            + muestra
+        )
+
 def normalizar_pragmas_sqlite_multisentencia(codigo: str) -> str:
     """Convierte conn.execute('PRAGMA A; PRAGMA B') en llamadas independientes."""
     try:
@@ -274,6 +387,8 @@ def parsear_respuesta_delimitada(texto_raw: str) -> Tuple[str, str, str]:
         lineas.pop(0)
 
     codigo_limpio = "\n".join(lineas).strip()
+    codigo_limpio = normalizar_imports_urllib_locales(codigo_limpio)
+    validar_identificadores_python_ascii(codigo_limpio)
     codigo_limpio = normalizar_pragmas_sqlite_multisentencia(codigo_limpio)
     return estrategia, analisis, (codigo_limpio + "\n" if codigo_limpio else "")
 
