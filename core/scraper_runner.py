@@ -391,7 +391,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         return host == _HOST_SCRAPER or host.endswith("." + _HOST_SCRAPER)
 
     def _cantidad_urls(self):
-        return sum(1 for item in self if _extraer_url_cola(item))
+        return sum(1 for item in self if self._es_host_permitido(item))
 
     def _puede_encolar(self, item):
         url = _extraer_url_cola(item)
@@ -458,7 +458,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             return
         if self._cantidad_urls() >= self._limite_scraper:
             items = list(self)
-            indice = next((i for i in range(len(items) - 1, -1, -1) if _extraer_url_cola(items[i])), None)
+            indice = next((i for i in range(len(items) - 1, -1, -1) if self._es_host_permitido(items[i])), None)
             if indice is not None:
                 expulsado = items.pop(indice)
                 super().clear()
@@ -472,13 +472,13 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
 
     def popleft(self):
         item = super().popleft()
-        if _extraer_url_cola(item):
+        if self._es_host_permitido(item):
             _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
     def pop(self):
         item = super().pop()
-        if _extraer_url_cola(item):
+        if self._es_host_permitido(item):
             _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
