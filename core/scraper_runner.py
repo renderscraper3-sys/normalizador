@@ -15,7 +15,7 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -43,6 +43,8 @@ _MAX_SNAPSHOTS = 8
 _MAX_HTML_CHARS = 180000
 _LOCK = None
 _RUTA_EVENTOS: Path | None = None
+_RUTA_EVENTOS_COLA: Path | None = None
+_EVENTOS_COLA_ESCRITOS = 0
 _DIR: Path | None = None
 _ORIGINAL_REQUEST = None
 _DEQUE_ORIGINAL = collections.deque
@@ -74,6 +76,59 @@ def _escribir_evento(evento: Dict[str, Any]) -> None:
         with _RUTA_EVENTOS.open("a", encoding="utf-8") as archivo:
             archivo.write(linea + "\n")
 
+
+
+def _url_cola_para_log(url: str) -> str:
+    """Conserva parámetros útiles para depurar URLs, ocultando credenciales y datos sensibles."""
+    try:
+        partes = urlsplit(str(url or ""))
+        sensibles = ("token", "key", "secret", "session", "auth", "password", "email", "phone")
+        query = [
+            (k, "[REDACTED]" if any(x in k.lower() for x in sensibles) else v)
+            for k, v in parse_qsl(partes.query, keep_blank_values=True)
+        ]
+        return urlunsplit((partes.scheme, partes.netloc, partes.path, urlencode(query, doseq=True), ""))
+    except Exception:
+        return str(url or "")[:500]
+
+
+def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: Any) -> None:
+    global _EVENTOS_COLA_ESCRITOS
+    if _RUTA_EVENTOS_COLA is None or _EVENTOS_COLA_ESCRITOS >= 10000:
+        return
+    candidato = item[0] if isinstance(item, (tuple, list)) and item else item
+    url = str(candidato) if isinstance(candidato, str) else repr(item)[:500]
+    try:
+        path = urlsplit(url).path.lower() if isinstance(candidato, str) else ""
+    except ValueError:
+        path = ""
+    if re.search(r"/(?:p|producto|product|articulo|item)/", path):
+        tipo = "producto_probable"
+    elif re.search(r"(?:page|pagina|p=|paged=|offset=)", url, re.I):
+        tipo = "paginacion"
+    elif re.search(r"(?:filter|filtro|brand|marca|sort|orden|facet|atributo)=", url, re.I):
+        tipo = "filtro_o_faceta"
+    elif re.search(r"/(?:categoria|category|cat|catalogo)/", path):
+        tipo = "categoria_probable"
+    else:
+        tipo = "otra"
+    pila = traceback.extract_stack(limit=6)
+    origen = pila[-4] if len(pila) >= 4 else (pila[-2] if len(pila) >= 2 else None)
+    evento = {
+        "time": _ahora(), "event": "QUEUE_URL", "action": accion,
+        "reason": motivo, "url": _url_cola_para_log(url), "url_type": tipo,
+        "source_file": origen.filename if origen else "",
+        "source_line": origen.lineno if origen else 0,
+        "source_function": origen.name if origen else "",
+        **extra,
+    }
+    try:
+        with _LOCK:
+            with _RUTA_EVENTOS_COLA.open("a", encoding="utf-8") as archivo:
+                archivo.write(json.dumps(evento, ensure_ascii=False, separators=(",", ":")) + "\n")
+        _EVENTOS_COLA_ESCRITOS += 1
+    except Exception as exc:
+        print(f"[QUEUE_LOG_ERROR] {type(exc).__name__}: {str(exc)[:160]}", flush=True)
 
 def _extraer_resumen_html(html: str) -> Dict[str, Any]:
     title = re.search(r"<title\b[^>]*>(.*?)</title>", html, re.I | re.S)
@@ -276,6 +331,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._duplicadas = 0
         self._descartadas = 0
         self._externas_bloqueadas = 0
+        self._aceptadas = 0
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
         super().__init__(maxlen=self._limite_scraper)
         _COLAS_ACOTADAS.append(self)
@@ -299,13 +355,16 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         if not self._es_host_permitido(item):
             self._externas_bloqueadas += 1
             self._descartadas += 1
+            _registrar_evento_cola("blocked", item, "host_externo", queue_id=id(self), pending=len(self))
             return False
         clave = self._clave(item)
         if clave in self._claves_vistas:
             self._duplicadas += 1
+            _registrar_evento_cola("rejected", item, "duplicada", queue_id=id(self), pending=len(self))
             return False
         if len(self._claves_vistas) >= self._limite_unicas:
             self._descartadas += 1
+            _registrar_evento_cola("rejected", item, "limite_urls_unicas", queue_id=id(self), pending=len(self))
             return False
         return True
 
@@ -328,19 +387,36 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             return
         if len(self) >= self._limite_scraper:
             self._descartadas += 1
+            _registrar_evento_cola("rejected", item, "cola_llena", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
             return
         self._claves_vistas.add(self._clave(item))
         super().append(item)
+        self._aceptadas += 1
+        _registrar_evento_cola("enqueued", item, "append", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
 
     def appendleft(self, item):
         if not self._puede_encolar(item):
             return
         if len(self) >= self._limite_scraper:
             # appendleft representa prioridad alta: se desplaza el último elemento.
+            expulsado = self[-1]
             super().pop()
             self._descartadas += 1
+            _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=len(self), replacement=_url_cola_para_log(str(item[0] if isinstance(item, (tuple, list)) and item else item)))
         self._claves_vistas.add(self._clave(item))
         super().appendleft(item)
+        self._aceptadas += 1
+        _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
+
+    def popleft(self):
+        item = super().popleft()
+        _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=len(self))
+        return item
+
+    def pop(self):
+        item = super().pop()
+        _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=len(self))
+        return item
 
     def extend(self, iterable):
         for item in iterable:
@@ -367,6 +443,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             "duplicadas_bloqueadas": self._duplicadas,
             "externas_bloqueadas": self._externas_bloqueadas,
             "descartadas_por_limite": self._descartadas,
+            "aceptadas": self._aceptadas,
         }
 
 
@@ -380,6 +457,8 @@ def _resumen_control_colas():
         "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in resumenes),
         "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in resumenes),
         "externas_bloqueadas": sum(x["externas_bloqueadas"] for x in resumenes),
+        "aceptadas": sum(x["aceptadas"] for x in resumenes),
+        "eventos_detallados_escritos": _EVENTOS_COLA_ESCRITOS,
     }
 
 
@@ -447,7 +526,7 @@ class _CapturadorProgreso:
 
 
 def main() -> int:
-    global _LOCK, _RUTA_EVENTOS, _DIR
+    global _LOCK, _RUTA_EVENTOS, _RUTA_EVENTOS_COLA, _EVENTOS_COLA_ESCRITOS, _DIR
     if len(sys.argv) < 2:
         print("[TELEMETRIA] Uso: scraper_runner.py RUTA_SCRAPER [ARGS...]", flush=True)
         return 64
@@ -462,6 +541,9 @@ def main() -> int:
     _DIR.mkdir(parents=True, exist_ok=True)
     _LOCK = __import__("threading").Lock()
     _RUTA_EVENTOS = _DIR / "requests.jsonl"
+    _RUTA_EVENTOS_COLA = _DIR / "queue_events.jsonl"
+    _EVENTOS_COLA_ESCRITOS = 0
+    CONTADORES.update({k: 0 for k in CONTADORES})
 
     ESTADO.update({
         "version": 1,
@@ -475,11 +557,18 @@ def main() -> int:
         "db_inicio": contar_productos_y_urls(db_path),
         "http": dict(CONTADORES),
         "snapshots": [],
+        "queue_events_file": "queue_events.jsonl",
+        "requests_events_file": "requests.jsonl",
     })
     guardar_json_atomico(_DIR / "estado.json", ESTADO)
     print(
-        f"[TELEMETRIA] Inicio {dominio} | intento={attempt_id} | "
-        f"DB inicio={ESTADO['db_inicio']}",
+        f"[SCRAPER_START] dominio={dominio} intento={attempt_id} script={os.path.basename(script)} "
+        f"db={db_path} db_inicio={ESTADO['db_inicio']}",
+        flush=True,
+    )
+    print(
+        f"[SCRAPER_LIMITS] queue_pending={_MAX_COLA_URLS} queue_unique={_MAX_URLS_UNICAS_COLA} "
+        f"queue_event_cap=10000 request_event_cap={_MAX_EVENTOS}",
         flush=True,
     )
     _instalar_interceptor_requests()

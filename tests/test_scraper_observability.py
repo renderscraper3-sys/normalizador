@@ -363,6 +363,30 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(summary["externas_bloqueadas"], 1)
             self.assertEqual(summary["descartadas_por_limite"], 2)
 
+    def test_queue_debug_log_records_accepted_duplicate_and_external_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_dir, old_lock, old_path = scraper_runner._DIR, scraper_runner._LOCK, scraper_runner._RUTA_EVENTOS_COLA
+            scraper_runner._DIR = Path(tmp)
+            scraper_runner._LOCK = __import__("threading").Lock()
+            scraper_runner._RUTA_EVENTOS_COLA = Path(tmp) / "queue_events.jsonl"
+            scraper_runner._EVENTOS_COLA_ESCRITOS = 0
+            try:
+                with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com.ar"):
+                    queue = scraper_runner._BoundedUniqueDeque(maxlen=2)
+                    queue.append("https://store.example.com.ar/producto/1")
+                    queue.append("https://store.example.com.ar/producto/1")
+                    queue.append("https://outside.example.net/producto/2")
+                    queue.append("https://store.example.com.ar/producto/3")
+                rows = [json.loads(line) for line in scraper_runner._RUTA_EVENTOS_COLA.read_text(encoding="utf-8").splitlines()]
+                actions = [(row["action"], row["reason"]) for row in rows]
+                self.assertIn(("enqueued", "append"), actions)
+                self.assertIn(("rejected", "duplicada"), actions)
+                self.assertIn(("blocked", "host_externo"), actions)
+                self.assertTrue(all(row["event"] == "QUEUE_URL" for row in rows))
+                self.assertTrue(any(row["url_type"] == "producto_probable" for row in rows))
+            finally:
+                scraper_runner._DIR, scraper_runner._LOCK, scraper_runner._RUTA_EVENTOS_COLA = old_dir, old_lock, old_path
+
     def test_runner_sqlite_connection_enables_wal_and_busy_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = os.path.join(tmp, "hardened.db")
