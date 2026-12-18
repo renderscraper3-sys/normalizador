@@ -366,6 +366,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._aceptadas = 0
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
         self._modo_urls = False
+        self._urls_pendientes = 0
         self._host_scraper = _HOST_SCRAPER
         super().__init__(maxlen=maxlen)
         _COLAS_ACOTADAS.append(self)
@@ -392,7 +393,8 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         return host == self._host_scraper or host.endswith("." + self._host_scraper)
 
     def _cantidad_urls(self):
-        return sum(1 for item in self if self._es_host_permitido(item))
+        # Contador incremental: evita recorrer y parsear toda la cola en cada append.
+        return self._urls_pendientes
 
     def _puede_encolar(self, item):
         url = _extraer_url_cola(item)
@@ -445,6 +447,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             return
         self._claves_vistas.add(self._clave(item))
         super().append(item)
+        self._urls_pendientes += 1
         self._aceptadas += 1
         _registrar_evento_cola("enqueued", item, "append", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
 
@@ -464,22 +467,26 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
                 expulsado = items.pop(indice)
                 super().clear()
                 super().extend(items)
+                self._urls_pendientes = max(0, self._urls_pendientes - 1)
                 self._descartadas += 1
                 _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=self._cantidad_urls(), replacement=_url_cola_para_log(_extraer_url_cola(item)))
         self._claves_vistas.add(self._clave(item))
         super().appendleft(item)
+        self._urls_pendientes += 1
         self._aceptadas += 1
         _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
 
     def popleft(self):
         item = super().popleft()
         if self._es_host_permitido(item):
+            self._urls_pendientes = max(0, self._urls_pendientes - 1)
             _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
     def pop(self):
         item = super().pop()
         if self._es_host_permitido(item):
+            self._urls_pendientes = max(0, self._urls_pendientes - 1)
             _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
@@ -498,6 +505,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
     def clear(self):
         super().clear()
         self._claves_vistas.clear()
+        self._urls_pendientes = 0
 
     def resumen_control(self):
         return {
