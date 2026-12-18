@@ -37,6 +37,7 @@ from core.pipeline_continuation import escribir_estado_continuacion
 from core.diagnostico_scrapers import generar_diagnostico_scrapers
 from core.memoria_evolutiva import (
     cargar_progreso,
+    marcar_scraper_en_cuarentena,
     clasificar_error_scraping,
     guardar_progreso,
     registrar_aprendizaje_evolutivo,
@@ -613,6 +614,11 @@ def bucle_supervisor_worker() -> None:
                 st["sin_mejora"] += 1
 
             if st["sin_mejora"] > MAX_INTENTOS_SIN_MEJORA or st["totales"] > MAX_INTENTOS_TOTALES_CON_PROGRESO:
+                marcar_scraper_en_cuarentena(
+                    dominio,
+                    "Se agotaron los reintentos del Guardián sin mejora medible.",
+                    {"intentos": st["totales"], "sin_mejora": st["sin_mejora"]},
+                )
                 _marcar_tienda_saltada(dominio)
                 if os.path.exists(INCIDENTE_FILE):
                     os.remove(INCIDENTE_FILE)
@@ -659,6 +665,11 @@ def bucle_supervisor_worker() -> None:
             dominio or "__GENERAL__", huella_reparacion, max_por_tienda=2
         ):
             if dominio:
+                marcar_scraper_en_cuarentena(
+                    dominio,
+                    "Se agotó el límite de reparaciones del Guardián para esta tienda.",
+                    {"clave_error": clave_error, "huella_reparacion": huella_reparacion},
+                )
                 _marcar_tienda_saltada(dominio)
             if os.path.exists(INCIDENTE_FILE):
                 os.remove(INCIDENTE_FILE)
