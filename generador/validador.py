@@ -179,33 +179,41 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
         )
 
     variables_deque: set[str] = set()
+    raiz_deque: Dict[str, str] = {}
     asignaciones = list(ast.walk(tree))
     for nodo in asignaciones:
         if isinstance(nodo, ast.Assign) and es_constructor_deque(nodo.value):
             for destino in nodo.targets:
-                variables_deque.update(_nombres_destino_ast(destino))
+                for nombre in _nombres_destino_ast(destino):
+                    variables_deque.add(nombre)
+                    raiz_deque[nombre] = nombre
         elif isinstance(nodo, ast.AnnAssign) and es_constructor_deque(nodo.value):
-            variables_deque.update(_nombres_destino_ast(nodo.target))
+            for nombre in _nombres_destino_ast(nodo.target):
+                variables_deque.add(nombre)
+                raiz_deque[nombre] = nombre
 
-    # Propagar alias simples (alias = cola) para no rechazar una cola válida
-    # cuando el scraper usa nombres distintos para encolar y consumir.
+    # Propagar alias simples (alias = cola) y conservar la identidad de la cola.
     cambio = True
     while cambio:
         cambio = False
         for nodo in asignaciones:
             if isinstance(nodo, ast.Assign) and isinstance(nodo.value, ast.Name):
                 if nodo.value.id in variables_deque:
+                    raiz = raiz_deque.get(nodo.value.id, nodo.value.id)
                     for destino in nodo.targets:
-                        nuevos = _nombres_destino_ast(destino) - variables_deque
-                        if nuevos:
-                            variables_deque.update(nuevos)
-                            cambio = True
+                        for nombre in _nombres_destino_ast(destino):
+                            if nombre not in variables_deque:
+                                variables_deque.add(nombre)
+                                raiz_deque[nombre] = raiz
+                                cambio = True
             elif isinstance(nodo, ast.AnnAssign) and isinstance(nodo.value, ast.Name):
                 if nodo.value.id in variables_deque:
-                    nuevos = _nombres_destino_ast(nodo.target) - variables_deque
-                    if nuevos:
-                        variables_deque.update(nuevos)
-                        cambio = True
+                    raiz = raiz_deque.get(nodo.value.id, nodo.value.id)
+                    for nombre in _nombres_destino_ast(nodo.target):
+                        if nombre not in variables_deque:
+                            variables_deque.add(nombre)
+                            raiz_deque[nombre] = raiz
+                            cambio = True
 
     variables_appendleft: set[str] = set()
     variables_append: set[str] = set()
@@ -223,10 +231,11 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
             if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
                 nombre_cola = fn.value.id
                 if nombre_cola in variables_deque:
+                    identidad = raiz_deque.get(nombre_cola, nombre_cola)
                     if fn.attr == "appendleft":
-                        variables_appendleft.add(nombre_cola)
+                        variables_appendleft.add(identidad)
                     elif fn.attr == "append":
-                        variables_append.add(nombre_cola)
+                        variables_append.add(identidad)
         elif isinstance(nodo, ast.Constant) and isinstance(nodo.value, str):
             literales.append(nodo.value.lower())
 
