@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from core.memoria_evolutiva import (
     _fusionar_memorias, clasificar_error_scraping, registrar_error_recurrente,
-    registrar_fallo_generacion, limpiar_fallo_generacion,
+    registrar_fallo_generacion, limpiar_fallo_generacion, cargar_progreso,
 )
 from core import memoria_evolutiva
 from generador import radiografia
@@ -96,6 +96,39 @@ class EvolutionLearningTests(unittest.TestCase):
         self.assertNotIn("a.example", progreso["cola_ejecucion"])
         self.assertIn("a.example", progreso["scrapers_cuarentena"])
         limpiar_fallo_generacion(progreso, "b.example")
+
+    def test_legacy_guardian_quarantines_are_reopened_once_after_engine_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "progreso.json")
+            legacy = {
+                "scrapers_validados": ["good.example"],
+                "scrapers_cuarentena": {
+                    "old-failure.example": {
+                        "motivo": "Se agotó el límite de reparaciones del Guardián para esta tienda.",
+                        "detalles": {"clave_error": "INSUFFICIENT_PRODUCTS"},
+                        "actualizado_en": "2026-12-18T08:00:00Z",
+                    },
+                    "new-quarantine.example": {
+                        "motivo": "Generación fallida en varios workflows; requiere nueva evidencia.",
+                        "intentos_generacion": 3,
+                    },
+                },
+                "generacion_fallida": {},
+            }
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(legacy, f)
+            with (
+                patch.object(memoria_evolutiva, "PROGRESO_FILE", path),
+                patch.object(memoria_evolutiva, "sincronizar_aprendizaje_desde_cloud"),
+                patch.object(memoria_evolutiva, "guardar_estado_cloud") as guardar_cloud,
+            ):
+                progreso = cargar_progreso()
+                progreso_2 = cargar_progreso()
+            self.assertNotIn("old-failure.example", progreso["scrapers_cuarentena"])
+            self.assertEqual(progreso["generacion_fallida"]["old-failure.example"]["intentos"], 0)
+            self.assertIn("new-quarantine.example", progreso["scrapers_cuarentena"])
+            self.assertNotIn("old-failure.example", progreso_2["scrapers_cuarentena"])
+            guardar_cloud.assert_called_once()
 
     def test_validation_cleanup_removes_sqlite_wal_sidecars(self):
         with tempfile.TemporaryDirectory() as tmp:
