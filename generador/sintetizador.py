@@ -407,6 +407,7 @@ def parsear_respuesta_delimitada(texto_raw: str) -> Tuple[str, str, str]:
 def generar_codigo_scraper(
     radiografia: Dict[str, Any],
     feedback_error: str = "",
+    motivo: str = "generacion_inicial",
 ) -> Tuple[str, str, str, str]:
     ctx_mem = construir_contexto_memoria_compacto(str(radiografia.get("plataforma_detectada", "")), radiografia)
     partes = [REGLAS_SCRAPER_PROMPT]
@@ -431,6 +432,7 @@ def generar_codigo_scraper(
         clave_cache=clave_cache,
         ttl_cache_seg=900,
         log_fn=lambda m: print(f"     -> {m}", flush=True),
+        motivo=motivo,
     )
     estrategia, analisis, codigo = parsear_respuesta_delimitada(texto_resp)
     try:

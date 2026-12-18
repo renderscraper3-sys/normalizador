@@ -182,5 +182,35 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self.assertEqual(call.call_args.args[0], "key-two")
 
 
+    def test_request_budget_tries_all_primary_keys_before_model_fallback(self):
+        error = RuntimeError("429 RESOURCE_EXHAUSTED Please retry in 1h0m0s. {'retryDelay': '3600s'}")
+        calls = []
+
+        def fake_call(api_key, modelo, *_args):
+            calls.append((api_key, modelo))
+            raise error
+
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one",
+            "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_API_KEY_3": "key-three",
+        }, clear=True):
+            with patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), patch.object(
+                gemini_pool, "_llamar_sync", side_effect=fake_call
+            ):
+                with self.assertRaises(RuntimeError):
+                    gemini_pool.consultar_gemini_con_pool(
+                        "prompt-budget", motivo="generacion_inicial"
+                    )
+    
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(calls[:3], [
+            ("key-one", "model-a"),
+            ("key-two", "model-a"),
+            ("key-three", "model-a"),
+        ])
+        self.assertEqual(calls[3], ("key-one", "model-b"))
+
+
 if __name__ == "__main__":
     unittest.main()

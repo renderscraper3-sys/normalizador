@@ -89,7 +89,7 @@ def resolver_proyecto(nombre_variable: str, api_key: str) -> str:
     return f"sin_asignar:{nombre_variable}:{huella}"
 
 
-def registrar_intento(nombre_variable: str, api_key: str, modelo: str) -> str:
+def registrar_intento(nombre_variable: str, api_key: str, modelo: str, motivo: str = "no_especificado") -> str:
     project = resolver_proyecto(nombre_variable, api_key)
     now = datetime.now(ZONA_CUOTA)
     day = now.date().isoformat()
@@ -100,6 +100,8 @@ def registrar_intento(nombre_variable: str, api_key: str, modelo: str) -> str:
             modelo, {"requests": 0, "success": 0, "tokens_in": 0, "tokens_out": 0, "errors_429": 0}
         )
         entry["requests"] = int(entry.get("requests", 0)) + 1
+        motivos = entry.setdefault("by_reason", {})
+        motivos[motivo] = int(motivos.get(motivo, 0)) + 1
         data["updated_at"] = now.isoformat()
 
     _actualizar(mutate)
