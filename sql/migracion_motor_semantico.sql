@@ -80,3 +80,50 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.aplicar_auditoria_lote(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.aplicar_auditoria_lote(jsonb) TO service_role;
+
+
+
+-- Persistencia de aprendizaje semántico con estado conservador.
+CREATE OR REPLACE FUNCTION public.registrar_memoria_semantica_lote(p_items jsonb)
+RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+DECLARE v_count integer;
+BEGIN
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN RAISE EXCEPTION 'p_items debe ser un array JSON'; END IF;
+  WITH entrada AS (
+    SELECT * FROM jsonb_to_recordset(p_items) AS x(
+      firma text, campo text, valor_origen text, valor_canonico text,
+      estado text, evidencia jsonb, apariciones integer
+    )
+  ), agrupada AS (
+    SELECT firma, max(campo) campo, max(valor_origen) valor_origen,
+      max(valor_canonico) valor_canonico,
+      CASE WHEN bool_or(estado='RECHAZADO') THEN 'RECHAZADO' ELSE 'OBSERVADO' END estado,
+      jsonb_agg(evidencia) evidencia, sum(COALESCE(apariciones,1))::integer apariciones
+    FROM entrada GROUP BY firma
+  )
+  INSERT INTO public.memoria_semantica
+    (firma,campo,valor_origen,valor_canonico,estado,evidencia,apariciones,actualizado_en)
+  SELECT firma,campo,valor_origen,valor_canonico,estado,evidencia,apariciones,now() FROM agrupada
+  ON CONFLICT (firma) DO UPDATE SET
+    apariciones=public.memoria_semantica.apariciones+EXCLUDED.apariciones,
+    estado=CASE
+      WHEN public.memoria_semantica.estado='VERIFICADO' THEN 'VERIFICADO'
+      WHEN public.memoria_semantica.estado='RECHAZADO' THEN 'RECHAZADO'
+      WHEN EXCLUDED.estado='RECHAZADO' THEN 'RECHAZADO'
+      ELSE 'OBSERVADO' END,
+    evidencia=EXCLUDED.evidencia, actualizado_en=now();
+  GET DIAGNOSTICS v_count=ROW_COUNT; RETURN v_count;
+END; $$;
+REVOKE ALL ON FUNCTION public.registrar_memoria_semantica_lote(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.registrar_memoria_semantica_lote(jsonb) TO service_role;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['productos','observaciones_productos','pipeline_estado','scrapers_codigo','auditoria_semantica','memoria_semantica']
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'service_role_access_' || t, t);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)', 'service_role_access_' || t, t);
+  END LOOP;
+END;
+$$;
