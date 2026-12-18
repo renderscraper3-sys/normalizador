@@ -45,7 +45,7 @@ class SupabaseSyncTelemetryTests(unittest.TestCase):
             "filas_actualizadas",
             "filas_repetidas",
             "filas_existentes_otros",
-            "filas_marcadas_sincronizadas",
+            "filas_procesadas_localmente",
             "filas_rechazadas_calidad",
             "filas_mercado_desconocido",
             "filas_fuera_ar",
