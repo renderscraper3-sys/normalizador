@@ -2,12 +2,24 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from core import supabase_sync
 
 
 class SqliteSyncContentionTests(unittest.TestCase):
+    def test_upsert_confirmation_accepts_only_returned_rows(self):
+        respuesta = SimpleNamespace(data=[{"ean": "4006381333931"}, {"ean": "4006381333948"}])
+        self.assertEqual(
+            supabase_sync._contar_filas_upsert_confirmadas(respuesta, 2, "productos"),
+            2,
+        )
+
+    def test_upsert_confirmation_rejects_silent_zero_row_write(self):
+        respuesta = SimpleNamespace(data=[])
+        with self.assertRaisesRegex(RuntimeError, "UPSERT_NO_CONFIRMADO"):
+            supabase_sync._contar_filas_upsert_confirmadas(respuesta, 2, "productos")
     def setUp(self):
         self._old_health = {
             key: (list(value) if isinstance(value, list) else value)
