@@ -180,9 +180,11 @@ class TriageMarketTests(unittest.TestCase):
             "plataforma": "WooCommerce",
             "urls_muestra": [{"url": "https://tienda.com.ar/producto/1"}],
         }
-        with patch("generador.triaje.cargar_progreso", return_value=progreso), \\
-             patch("generador.triaje.guardar_progreso"), \\
-             patch("generador.triaje.cargar_mapa_mercados", return_value={"schema_version": 1, "dominios": {}}):
+        with (
+            patch("generador.triaje.cargar_progreso", return_value=progreso),
+            patch("generador.triaje.guardar_progreso"),
+            patch("generador.triaje.cargar_mapa_mercados", return_value={"schema_version": 1, "dominios": {}}),
+        ):
             pendientes = triaje.obtener_pendientes_ordenadas([tienda], {})
         self.assertEqual([item[2]["dominio"] for item in pendientes], ["tienda.com.ar"])
 
