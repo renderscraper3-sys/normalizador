@@ -33,7 +33,7 @@ from core.gemini_pool import (
     obtener_estadisticas_tokens,
 )
 from core.metricas_corrida import reservar_reparacion_guardian
-from core.pipeline_continuation import escribir_estado_continuacion
+from core.pipeline_continuation import escribir_estado_continuacion, reencolar_activos_al_final
 from core.diagnostico_scrapers import generar_diagnostico_scrapers
 from core.memoria_evolutiva import (
     cargar_progreso,
@@ -209,7 +209,8 @@ def _reencolar_activos_antes_de_cerrar() -> int:
         return 0
     prog = cargar_progreso()
     cola_actual = [quitar_www(d) for d in prog.get("cola_ejecucion", [])]
-    nueva_cola = list(dict.fromkeys([quitar_www(d) for d in activos] + cola_actual))
+    activos_norm = [quitar_www(d) for d in activos]
+    nueva_cola = reencolar_activos_al_final(cola_actual, activos_norm)
     prog["cola_ejecucion"] = nueva_cola
     guardar_progreso(prog, sync_nube=False)
     return len(activos)
