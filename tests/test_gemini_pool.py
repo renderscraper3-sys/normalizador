@@ -5,12 +5,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-from core import gemini_pool
+from core import gemini_pool, gemini_usage
 
 
 class GeminiPoolResilienceTests(unittest.TestCase):
     def setUp(self):
         self._old_path = gemini_pool._RUTA_ESTADO_COOLDOWN
+        self._old_usage_path = gemini_usage.RUTA_USO
         self._old_cooldowns = dict(gemini_pool._COOLDOWNS)
         self._old_loaded = gemini_pool._ESTADO_CARGADO
         self._old_state = dict(gemini_pool._ESTADO_GEMINI)
@@ -19,6 +20,9 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self._old_stats = dict(gemini_pool._STATS_TOKENS)
         self._tmp = tempfile.TemporaryDirectory()
         gemini_pool._RUTA_ESTADO_COOLDOWN = os.path.join(self._tmp.name, "cooldowns.json")
+        # Las pruebas mockean la API, por lo que sus contadores nunca deben
+        # contaminar el archivo de consumo real del runner.
+        gemini_usage.RUTA_USO = os.path.join(self._tmp.name, "usage.json")
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._ESTADO_CARGADO = False
         gemini_pool._ESTADO_GEMINI.update({
@@ -37,6 +41,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
 
     def tearDown(self):
         gemini_pool._RUTA_ESTADO_COOLDOWN = self._old_path
+        gemini_usage.RUTA_USO = self._old_usage_path
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._COOLDOWNS.update(self._old_cooldowns)
         gemini_pool._ESTADO_CARGADO = self._old_loaded
