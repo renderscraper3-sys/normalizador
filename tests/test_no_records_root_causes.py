@@ -5,6 +5,8 @@ import unittest
 
 from core.memoria_evolutiva import clasificar_error_scraping
 from generador.validador import (
+    MAX_PRODUCTOS_PRUEBA,
+    MIN_PRODUCTOS_VALIDACION,
     diagnosticar_extraccion_vacia,
     fusionar_db_prueba_en_final,
     limpiar_historial_visitas_db_prueba,
@@ -13,6 +15,10 @@ from supervisor.reparador import depurar_db_al_rescatar
 
 
 class NoRecordsRootCauseTests(unittest.TestCase):
+    def test_validation_crawls_extra_rows_to_collect_enough_valid_products(self):
+        self.assertEqual(MIN_PRODUCTOS_VALIDACION, 10)
+        self.assertGreaterEqual(MAX_PRODUCTOS_PRUEBA, MIN_PRODUCTOS_VALIDACION * 2)
+
     def test_extractor_failures_have_specific_error_categories(self):
         self.assertEqual(
             clasificar_error_scraping("EXTRACTOR_NO_MATCH: EAN esperado presente"),
