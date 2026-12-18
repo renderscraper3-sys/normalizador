@@ -77,6 +77,55 @@ class PipelineContinuationTests(unittest.TestCase):
             self.assertEqual(estado["pendientes_scraping"], 3)
 
 
+    def test_generation_pause_is_preserved_when_supervisor_adds_scraping_pending(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "pipeline_continuation.json"
+            paused = escribir_estado_continuacion(
+                pendientes=0,
+                pendientes_generacion=420,
+                pendientes_scraping=0,
+                continuar=False,
+                retry_after_epoch=2000000000,
+                motivo="Gemini cooldown",
+                ruta=str(path),
+            )
+            self.assertFalse(paused["continuar"])
+            self.assertEqual(paused["pendientes_generacion"], 420)
+            self.assertGreater(paused["retry_after_epoch"], 0)
+
+            supervisor = escribir_estado_continuacion(
+                pendientes=7,
+                pendientes_generacion=None,
+                pendientes_scraping=7,
+                motivo="Cierre limpio",
+                ruta=str(path),
+            )
+            self.assertTrue(supervisor["continuar"])
+            self.assertEqual(supervisor["pendientes_generacion"], 420)
+            self.assertEqual(supervisor["pendientes_scraping"], 7)
+
+    def test_generation_only_backlog_stays_paused_after_supervisor_close(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "pipeline_continuation.json"
+            escribir_estado_continuacion(
+                pendientes=0,
+                pendientes_generacion=420,
+                pendientes_scraping=0,
+                continuar=False,
+                retry_after_epoch=2000000000,
+                ruta=str(path),
+            )
+            supervisor = escribir_estado_continuacion(
+                pendientes=0,
+                pendientes_generacion=None,
+                pendientes_scraping=0,
+                motivo="Cierre limpio",
+                ruta=str(path),
+            )
+            self.assertFalse(supervisor["continuar"])
+            self.assertEqual(supervisor["pendientes"], 420)
+            self.assertEqual(supervisor["retry_after_epoch"], 2000000000)
+
     def test_paused_scrapers_move_behind_stores_waiting_for_a_slot(self):
         cola = [
             "tuchanguito.com.ar",
