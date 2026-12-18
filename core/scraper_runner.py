@@ -384,14 +384,21 @@ def _resumen_control_colas():
 
 
 def _conectar_sqlite_seguro(*args, **kwargs):
-    """Endurece conexiones de scrapers generados contra contención de escritura."""
+    """Abre SQLite con espera explícita y activa WAL solo si todavía no está habilitado."""
+    # El timeout de conexión cubre el primer acceso; busy_timeout cubre las consultas
+    # posteriores. No sobrescribir un timeout que el scraper haya especificado.
+    if len(args) < 2 and "timeout" not in kwargs:
+        kwargs["timeout"] = 30.0
     conn = _SQLITE_CONNECT_ORIGINAL(*args, **kwargs)
     try:
         conn.execute("PRAGMA busy_timeout=30000")
-        conn.execute("PRAGMA journal_mode=WAL")
+        modo_actual = conn.execute("PRAGMA journal_mode").fetchone()
+        if not modo_actual or str(modo_actual[0]).lower() != "wal":
+            conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
     except sqlite3.Error:
-        # Algunos drivers/FS pueden no soportar WAL; no impedir la extracción.
+        # No bloquear la extracción por un cambio de journal mode no disponible.
+        # El sincronizador difiere las DB activas para evitar competir con el scraper.
         pass
     return conn
 
