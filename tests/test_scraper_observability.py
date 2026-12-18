@@ -226,15 +226,17 @@ class ScraperObservabilityTests(unittest.TestCase):
                 llamadas.append((path, kwargs))
                 return 3
 
-            with patch.object(supabase_sync, "OUT_DIR", tmp), \\
-                 patch("core.procesos.construir_mapa_slug_a_dominio", return_value={
-                     "active_store": "active.example.com.ar"
-                 }), \\
-                 patch("core.procesos.obtener_scrapers_activos", return_value={
-                     "active.example.com.ar": 12345
-                 }), \\
-                 patch.object(supabase_sync, "sincronizar_db_sqlite_a_supabase", side_effect=registrar_sync), \\
-                 patch.object(supabase_sync, "exportar_observaciones_mercado_pendientes", return_value=""):
+            with (
+                patch.object(supabase_sync, "OUT_DIR", tmp),
+                patch("core.procesos.construir_mapa_slug_a_dominio", return_value={
+                    "active_store": "active.example.com.ar"
+                }),
+                patch("core.procesos.obtener_scrapers_activos", return_value={
+                    "active.example.com.ar": 12345
+                }),
+                patch.object(supabase_sync, "sincronizar_db_sqlite_a_supabase", side_effect=registrar_sync),
+                patch.object(supabase_sync, "exportar_observaciones_mercado_pendientes", return_value=""),
+            ):
                 total = supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
 
             self.assertEqual(total, 3)
