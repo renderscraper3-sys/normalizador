@@ -130,6 +130,36 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self.assertIn("model-b", label)
         self.assertEqual(call.call_count, 2)
 
+    def test_expired_pool_cooldown_clears_stale_blocked_health(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "key-one"}, clear=True), \
+             patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]):
+            gemini_pool._COOLDOWNS[gemini_pool._id_cooldown("key-one", "model-a")] = time.time() + 3600
+            gemini_pool._COOLDOWNS[gemini_pool._id_cooldown("key-one", "model-b")] = time.time() + 3600
+            blocked = gemini_pool.obtener_estado_integracion_gemini()
+            self.assertTrue(blocked["bloqueado"])
+            self.assertTrue(blocked["degradado"])
+
+            gemini_pool._COOLDOWNS[gemini_pool._id_cooldown("key-one", "model-b")] = time.time() - 1
+            recovered = gemini_pool.obtener_estado_integracion_gemini()
+            self.assertFalse(recovered["bloqueado"])
+            self.assertFalse(recovered["degradado"])
+
+    def test_successful_gemini_request_clears_previous_degraded_state(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "key-one"}, clear=True), \
+             patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a"]), \
+             patch.object(gemini_pool, "_llamar_sync", return_value="ok"):
+            gemini_pool._ESTADO_GEMINI["degradado"] = True
+            gemini_pool._ESTADO_GEMINI["bloqueado"] = True
+            gemini_pool._ESTADO_GEMINI["ultimo_error"] = "previous quota exhaustion"
+            result, _label = gemini_pool.consultar_gemini_con_pool(
+                "prompt-recovery", clave_cache="recovery-test"
+            )
+            self.assertEqual(result, "ok")
+            health = gemini_pool.obtener_estado_integracion_gemini()
+            self.assertFalse(health["degradado"])
+            self.assertFalse(health["bloqueado"])
+            self.assertEqual(health["ultimo_error"], "")
+
     def test_second_distinct_key_is_used_when_first_key_model_is_in_cooldown(self):
         with patch.dict(os.environ, {
             "GEMINI_API_KEY": "key-one",

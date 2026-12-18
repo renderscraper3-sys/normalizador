@@ -32,11 +32,13 @@ jobs:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Cachear progreso SQLite de scrapers
-        uses: actions/cache@v4
+      - name: Restaurar progreso SQLite de scrapers
+        uses: actions/cache/restore@v4
         with:
           path: |
             scrapers_generados/datos_*.db
+            scrapers_generados/datos_*.db-wal
+            scrapers_generados/datos_*.db-journal
             scrapers_generados/gemini_cooldowns.json
             scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
@@ -157,6 +159,18 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as salida:
               print(f"dispatch_next={str(dispatch).lower()}", file=salida)
           PY
+
+      - name: Guardar progreso SQLite aunque el supervisor termine con error
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            scrapers_generados/datos_*.db
+            scrapers_generados/datos_*.db-wal
+            scrapers_generados/datos_*.db-journal
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: scrapers-db-${{ github.run_id }}
 
       - name: Disparar el siguiente workflow cloud
         if: always() && steps.continuidad.outputs.dispatch_next == 'true'

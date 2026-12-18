@@ -111,6 +111,14 @@ def obtener_estado_integracion_gemini() -> Dict[str, Any]:
             _ESTADO_GEMINI["retry_until_epoch"] = min(
                 _COOLDOWNS[par] for par in pares_activos
             )
+        elif _ESTADO_GEMINI["bloqueado"] and total_pares:
+            # El cooldown venció para al menos una combinación: el pool vuelve
+            # a estar disponible para reintentar y no debe conservar un bloqueo viejo.
+            _ESTADO_GEMINI["bloqueado"] = False
+            if "enfriamiento" in str(_ESTADO_GEMINI.get("ultimo_error", "")).lower():
+                _ESTADO_GEMINI["degradado"] = False
+                _ESTADO_GEMINI["ultimo_error"] = ""
+            _ESTADO_GEMINI["retry_until_epoch"] = 0.0
 
         activos = [hasta for hasta in _COOLDOWNS.values() if hasta > ahora]
         retry_until = max(
@@ -356,6 +364,8 @@ def consultar_gemini_con_pool(
                             etiqueta,
                         )
                         _ESTADO_GEMINI["bloqueado"] = False
+                        _ESTADO_GEMINI["degradado"] = False
+                        _ESTADO_GEMINI["ultimo_error"] = ""
                         _ESTADO_GEMINI["retry_until_epoch"] = 0.0
                     return texto, etiqueta
 
