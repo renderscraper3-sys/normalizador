@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,33 +15,58 @@ def escribir_estado_continuacion(
     ruta: str | None = None,
     pendientes_generacion: int | None = None,
     pendientes_scraping: int | None = None,
+    continuar: bool | None = None,
+    retry_after_epoch: float | None = None,
 ) -> dict[str, Any]:
     """Escribe un manifiesto atómico para continuar tanto generación como scraping.
 
-    Si el cierre del supervisor no informa pendientes de generación, conserva los
-    que haya registrado el worker al alcanzar el límite de tiempo.
+    Si el cierre del supervisor no informa pendientes de generación, conserva
+    tanto su cantidad como una pausa explícita por cuota Gemini.
     """
     destino = os.path.abspath(
         ruta or os.environ.get("PIPELINE_CONTINUATION_FILE", "pipeline_continuation.json")
     )
+    previo: dict[str, Any] = {}
+    if pendientes_generacion is None or continuar is None or retry_after_epoch is None:
+        try:
+            with open(destino, "r", encoding="utf-8") as archivo:
+                cargado = json.load(archivo)
+                if isinstance(cargado, dict):
+                    previo = cargado
+        except (OSError, ValueError, TypeError):
+            previo = {}
+
     generacion = pendientes_generacion
     if generacion is None:
-        try:
-            with open(destino, "r", encoding="utf-8") as previo:
-                generacion = int(json.load(previo).get("pendientes_generacion", 0))
-        except (OSError, ValueError, TypeError, AttributeError):
-            generacion = 0
+        generacion = int(previo.get("pendientes_generacion", 0) or 0)
     total_generacion = max(0, int(generacion or 0))
     total_scraping = max(
         0,
         int(pendientes if pendientes_scraping is None else pendientes_scraping),
     )
     total_pendientes = total_generacion + total_scraping
+
+    retry_epoch = (
+        float(retry_after_epoch)
+        if retry_after_epoch is not None
+        else float(previo.get("retry_after_epoch", 0) or 0)
+    )
+    if continuar is None:
+        # Si el supervisor agrega trabajo de scraping, siempre debe continuar.
+        # Si solo queda generación bloqueada por cuota, respeta la pausa del worker.
+        continuar_final = total_scraping > 0 or (
+            total_generacion > 0 and previo.get("continuar") is not False
+        )
+    else:
+        continuar_final = bool(continuar) and total_pendientes > 0
+
     estado: dict[str, Any] = {
-        "continuar": total_pendientes > 0,
+        "continuar": continuar_final,
         "pendientes": total_pendientes,
         "pendientes_generacion": total_generacion,
         "pendientes_scraping": total_scraping,
+        "retry_after_epoch": retry_epoch,
+        "retry_after_seconds": max(0, int(retry_epoch - time.time())) if retry_epoch else 0,
         "motivo": str(motivo or ""),
         "run_id": os.environ.get("GITHUB_RUN_ID") or None,
         "run_number": os.environ.get("GITHUB_RUN_NUMBER") or None,

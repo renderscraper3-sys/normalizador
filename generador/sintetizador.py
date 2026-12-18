@@ -210,6 +210,17 @@ REGLAS OBLIGATORIAS:
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
    - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
+   - Patrón estructural obligatorio (adaptar los nombres a las variables reales y usar esta misma cola durante el rastreo):
+     ```python
+     cola_urls = deque()
+     for url_muestra in urls_muestra:
+         cola_urls.appendleft(url_muestra)
+     for url_descubierta in urls_descubiertas:
+         cola_urls.append(url_descubierta)
+     while cola_urls:
+         url_actual = cola_urls.popleft()
+     ```
+     No declarar una deque que solo contenga la URL de muestra: debe recibir descubrimientos reales de sitemap/categorías.
    - Solo admitir URLs del mismo host. No recorrer filtros, búsquedas internas, login, carrito, cuenta, políticas, archivos, imágenes ni enlaces externos.
    - Limitar a 80 enlaces internos nuevos por página y evitar volver a encolar URLs ya visitadas o ya presentes en la cola.
    - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.

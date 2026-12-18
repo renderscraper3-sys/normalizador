@@ -14,6 +14,11 @@ from core.memoria_evolutiva import (
     cargar_progreso, guardar_progreso, respaldar_todos_los_estados_cloud,
     registrar_error_recurrente, registrar_fallo_generacion, limpiar_fallo_generacion,
 )
+from core.gemini_pool import obtener_estado_integracion_gemini
+from core.generation_resilience import (
+    construir_feedback_generacion,
+    es_error_gemini_transitorio,
+)
 from core.pipeline_continuation import escribir_estado_continuacion
 from core.procesos import gestionar_cola_slots, quitar_www, slug_dominio
 from core.supabase_sync import respaldar_scrapers_generados_cloud
@@ -63,12 +68,21 @@ def registrar_incidente_y_salir(
     sys.exit(EXIT_CODE_INCIDENTE_SCRAPER)
 
 
-def _registrar_pendientes_generacion(progreso: Dict[str, Any], restantes: int, motivo: str) -> None:
+def _registrar_pendientes_generacion(
+    progreso: Dict[str, Any],
+    restantes: int,
+    motivo: str,
+    *,
+    continuar: bool | None = None,
+    retry_after_epoch: float | None = None,
+) -> None:
     cola_scraping = len(progreso.get("cola_ejecucion", []))
     estado = escribir_estado_continuacion(
         pendientes=cola_scraping,
         pendientes_generacion=max(0, restantes),
         pendientes_scraping=cola_scraping,
+        continuar=continuar,
+        retry_after_epoch=retry_after_epoch,
         motivo=motivo,
     )
     print(
@@ -93,7 +107,14 @@ def main() -> None:
 
     gestionar_cola_slots()
     pendientes = obtener_pendientes_ordenadas(todas_tiendas, memoria)
+    progreso = cargar_progreso()
+    reporte = cargar_reporte()
     if not pendientes:
+        cola_scraping = len(progreso.get("cola_ejecucion", []))
+        _registrar_pendientes_generacion(
+            progreso, 0, "No hay nuevas tiendas elegibles",
+            continuar=cola_scraping > 0,
+        )
         print("Todas las tiendas NO-VTEX convenientes ya fueron procesadas.", flush=True)
         return
 
@@ -102,8 +123,30 @@ def main() -> None:
         if limite_str.isdigit():
             pendientes = pendientes[: int(limite_str)]
 
-    progreso = cargar_progreso()
-    reporte = cargar_reporte()
+    estado_gemini = obtener_estado_integracion_gemini()
+    gemini_no_disponible = bool(
+        estado_gemini.get("bloqueado") or estado_gemini.get("degradado")
+    )
+    cola_scraping = len(progreso.get("cola_ejecucion", []))
+    retry_after_epoch = float(estado_gemini.get("retry_until_epoch") or 0)
+    _registrar_pendientes_generacion(
+        progreso,
+        len(pendientes),
+        "Gemini en cooldown" if gemini_no_disponible else "Generación de scrapers en curso",
+        continuar=(cola_scraping > 0 or not gemini_no_disponible),
+        retry_after_epoch=retry_after_epoch,
+    )
+    if gemini_no_disponible:
+        restante = int(estado_gemini.get("retry_after_seconds") or 0)
+        print(
+            "[GENERACIÓN PAUSADA][GEMINI_COOLDOWN] "
+            f"Se conservan {len(pendientes)} tiendas para reintento; "
+            f"no se consume ningún intento ni se envían más solicitudes. "
+            f"Reintento estimado en {restante}s. "
+            f"Scraping pendiente={cola_scraping}.",
+            flush=True,
+        )
+        return
 
     for idx, (sc_tienda, motivo_sc, tienda) in enumerate(pendientes, 1):
         if debe_iniciar_cierre_limpio():
@@ -157,6 +200,7 @@ def main() -> None:
             continue
 
         retest_parche = False
+        gemini_pausado = False
         if os.path.exists(ruta_scraper) and os.path.exists(INCIDENTE_FILE):
             with open(INCIDENTE_FILE, "r", encoding="utf-8") as f:
                 inc_prev = json.load(f)
@@ -186,7 +230,7 @@ def main() -> None:
                     return
 
                 intentos_usados = intento
-                feedback = "" if intento == 1 else f"{msg}\nLOGS:\n{logs_run[-900:]}"
+                feedback = "" if intento == 1 else construir_feedback_generacion(msg, logs_run)
                 print(f"  -> Generando scraper (intento {intento}/{MAX_INTENTOS_INTERNOS})...", flush=True)
 
                 try:
@@ -204,6 +248,14 @@ def main() -> None:
                 except RuntimeError as e_api:
                     msg = f"Fallo temporal de API Gemini: {e_api}"
                     logs_run = ""
+                    if es_error_gemini_transitorio(e_api):
+                        gemini_pausado = True
+                        print(
+                            "     [GENERACIÓN PAUSADA][GEMINI_TRANSITORIO] "
+                            f"No se contabiliza intento para {dom}: {str(e_api)[:180]}",
+                            flush=True,
+                        )
+                        break
                     print(f"     [ESPERA API {intento}/{MAX_INTENTOS_INTERNOS}] {str(e_api)[:140]}", flush=True)
                     time.sleep(8)
                     continue
@@ -226,6 +278,50 @@ def main() -> None:
                 )
                 registrar_fallo_sensor(plat, error_key, msg)
                 print(f"     [FALLÓ {intento}/{MAX_INTENTOS_INTERNOS}] [{error_key}] {msg}", flush=True)
+
+        if gemini_pausado or (not ok and es_error_gemini_transitorio(msg)):
+            # La cuota/cooldown de Gemini no es un fallo de esta tienda. Pausar el lote
+            # completo, conservar el backlog y no consumir intentos ni enviar cada dominio
+            # a cuarentena por una indisponibilidad global del proveedor.
+            dominios_entrada = {
+                quitar_www(str(item.get("dominio") or ""))
+                for item in todas_tiendas
+                if item.get("dominio")
+            }
+            dominios_restantes = {
+                quitar_www(str(item[2].get("dominio") or ""))
+                for item in pendientes[idx - 1:]
+                if item[2].get("dominio")
+            }
+            dominios_fallidos = {
+                quitar_www(str(dominio))
+                for dominio in (progreso.get("generacion_fallida") or {})
+            }
+            pendientes_generacion = len(
+                (dominios_restantes | dominios_fallidos) & dominios_entrada
+            )
+            estado_gemini = obtener_estado_integracion_gemini()
+            cola_scraping = len(progreso.get("cola_ejecucion", []))
+            _registrar_pendientes_generacion(
+                progreso,
+                pendientes_generacion,
+                "Generación pausada por cuota/disponibilidad temporal de Gemini",
+                continuar=cola_scraping > 0,
+                retry_after_epoch=float(estado_gemini.get("retry_until_epoch") or 0),
+            )
+            guardar_progreso(progreso, sync_nube=True)
+            guardar_reporte(reporte)
+            respaldar_scrapers_generados_cloud()
+            respaldar_todos_los_estados_cloud()
+            print(
+                "[GENERACIÓN PAUSADA][GEMINI_TRANSITORIO] "
+                f"pendientes_generacion={pendientes_generacion} | "
+                f"pendientes_scraping={cola_scraping} | "
+                f"retry_after_seconds={estado_gemini.get('retry_after_seconds', 0)} | "
+                f"continuar={cola_scraping > 0}",
+                flush=True,
+            )
+            return
 
         if not ok:
             # No bloquear las otras tiendas por un único scraper fallido. El error queda
