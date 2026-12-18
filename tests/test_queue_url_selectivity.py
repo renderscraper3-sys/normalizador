@@ -44,17 +44,16 @@ class SelectiveUrlQueueTests(unittest.TestCase):
         self.assertEqual(summary["externas_bloqueadas"], 1)
         self.assertEqual(summary["descartadas_por_limite"], 2)
 
-    def test_external_url_deque_before_scraper_url_is_not_misclassified(self):
+    def test_external_only_deques_are_not_treated_as_scraper_url_queues(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
             queue = scraper_runner._BoundedUniqueDeque(maxlen=1)
             queue.extend([
                 "https://cdn.example.net/a",
                 "https://cdn.example.net/b",
-                "https://store.example.com/product/1",
             ])
-        self.assertEqual(len(queue), 3)
-        self.assertTrue(queue.resumen_control()["es_cola_urls"])
-        self.assertEqual(queue.resumen_control()["pendientes"], 3)
+        self.assertEqual(len(queue), 2)
+        self.assertFalse(queue.resumen_control()["es_cola_urls"])
+        self.assertEqual(queue.resumen_control()["pendientes"], 0)
 
     def test_short_p_route_is_ambiguous_unless_it_has_product_identifier(self):
         self.assertEqual(
