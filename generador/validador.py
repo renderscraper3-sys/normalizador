@@ -20,7 +20,11 @@ from core.gemini_pool import consultar_gemini_con_pool
 from core.validacion_producto import validar_producto_catalogo
 from pydantic import BaseModel, Field
 import requests
-from core.semantic_quality import (\n    extraer_evidencia_semantica,\n    validar_categoria_comercial,\n    validar_campos_contra_evidencia,\n)
+from core.semantic_quality import (
+    extraer_evidencia_semantica,
+    validar_categoria_comercial,
+    validar_campos_contra_evidencia,
+)
 from core.memoria_evolutiva import LOCK_ESTADO, _leer_o_hidratar_json, _escribir_json_atomico
 from core.procesos import lanzar_scraper_dominio, obtener_scrapers_activos, slug_dominio
 from core.supabase_sync import guardar_estado_cloud, sincronizar_db_sqlite_a_supabase
