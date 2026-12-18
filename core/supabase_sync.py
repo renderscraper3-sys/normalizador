@@ -674,89 +674,133 @@ def sincronizar_db_sqlite_a_supabase(
         )
 
 
+
 def exportar_observaciones_mercado_pendientes(directorio: str = OUT_DIR) -> str:
+    """Exporta pendientes solo de DB libres; nunca modifica el esquema al leer."""
     os.makedirs(directorio, exist_ok=True)
     destino = os.path.join(directorio, "observaciones_mercado_pendientes.jsonl")
     temporal = destino + ".tmp"
     total = 0
-    with open(temporal, "w", encoding="utf-8") as salida:
-        for db_path in sorted(glob.glob(os.path.join(directorio, "datos_*.db"))):
-            try:
-                conn = sqlite3.connect(db_path, timeout=3.0)
-                _asegurar_columna_sync(conn)
-                filas = conn.execute(
-                    """
-                    SELECT payload_json, estado
-                    FROM observaciones_mercado_pendientes
-                    WHERE estado IN (
-                        'PENDIENTE',
-                        'REVISION',
-                        'RECHAZADO_CALIDAD',
-                        'RECHAZADO_CALIDAD_GEMINI',
-                        'REVISION_GEMINI'
-                    )
-                    """
-                ).fetchall()
-                for payload_json, estado in filas:
-                    salida.write(json.dumps({
-                        "estado_local": estado,
-                        "observacion": json.loads(payload_json),
-                    }, ensure_ascii=False) + "\n")
-                total += len(filas)
-                conn.close()
-            except Exception as exc:
-                print(f"[MERCADOS] No se pudo exportar {db_path}: {exc}", flush=True)
-    os.replace(temporal, destino)
+    omitidas_activas = 0
+    activos_slugs = set()
+    try:
+        from core.procesos import obtener_scrapers_activos, slug_dominio
+        activos_slugs = {slug_dominio(dominio) for dominio in obtener_scrapers_activos()}
+    except Exception as exc:
+        print(
+            f"[MERCADOS] No se pudo consultar procesos activos antes de exportar: {str(exc)[:140]}",
+            flush=True,
+        )
+
+    try:
+        with open(temporal, "w", encoding="utf-8") as salida:
+            for db_path in sorted(glob.glob(os.path.join(directorio, "datos_*.db"))):
+                tienda_slug = os.path.basename(db_path).replace("datos_", "").replace(".db", "")
+                if tienda_slug in activos_slugs:
+                    omitidas_activas += 1
+                    continue
+
+                conn = None
+                try:
+                    conn = sqlite3.connect(db_path, timeout=10.0)
+                    existe = conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' "
+                        "AND name='observaciones_mercado_pendientes'"
+                    ).fetchone()
+                    if not existe:
+                        continue
+                    filas = conn.execute(
+                        """
+                        SELECT payload_json, estado
+                        FROM observaciones_mercado_pendientes
+                        WHERE estado IN (
+                            'PENDIENTE',
+                            'REVISION',
+                            'RECHAZADO_CALIDAD',
+                            'RECHAZADO_CALIDAD_GEMINI',
+                            'REVISION_GEMINI'
+                        )
+                        """
+                    ).fetchall()
+                    for payload_json, estado in filas:
+                        salida.write(json.dumps({
+                            "estado_local": estado,
+                            "observacion": json.loads(payload_json),
+                        }, ensure_ascii=False) + "\\n")
+                    total += len(filas)
+                except Exception as exc:
+                    print(f"[MERCADOS] No se pudo exportar {db_path}: {exc}", flush=True)
+                finally:
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+        os.replace(temporal, destino)
+    except Exception:
+        try:
+            if os.path.exists(temporal):
+                os.remove(temporal)
+        except OSError:
+            pass
+        raise
+
+    if omitidas_activas:
+        print(
+            f"[MERCADOS] Se difirió la lectura de {omitidas_activas} DB activas; "
+            "se exportarán cuando los scrapers se detengan.",
+            flush=True,
+        )
     print(f"[MERCADOS] Exportadas {total} observaciones pendientes/revisión a {destino}.", flush=True)
     return destino
 
 
 def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
+    """Sincroniza solo DB libres; las DB activas se conservan localmente para evitar contención."""
     if not os.path.isdir(OUT_DIR):
         return 0
     try:
-        from core.procesos import construir_mapa_slug_a_dominio
+        from core.procesos import construir_mapa_slug_a_dominio, obtener_scrapers_activos, slug_dominio
         mapa_slugs = construir_mapa_slug_a_dominio()
-    except Exception:
-        mapa_slugs = {}
-
-    activos_slugs = set()
-    try:
-        from core.procesos import obtener_scrapers_activos, slug_dominio
         activos_slugs = {
-            slug_dominio(dominio_activo)
-            for dominio_activo in obtener_scrapers_activos()
+            slug_dominio(dominio)
+            for dominio in obtener_scrapers_activos()
         }
     except Exception as exc:
+        mapa_slugs = {}
+        activos_slugs = set()
         print(
-            f"[SUPABASE SYNC] No se pudo consultar scrapers activos; "
-            f"se sincronizarán las DB detectadas con timeout SQLite: {str(exc)[:140]}",
+            f"[SUPABASE SYNC] No se pudo consultar el registro de procesos activos: {str(exc)[:140]}. "
+            "Se intentará sincronizar las DB detectadas.",
             flush=True,
         )
 
     total = 0
-    activas_incluidas = 0
+    activas_diferidas = 0
     for db_path in sorted(glob.glob(os.path.join(OUT_DIR, "datos_*.db"))):
         tienda_slug = os.path.basename(db_path).replace("datos_", "").replace(".db", "")
-        es_activa = tienda_slug in activos_slugs
-        if es_activa:
-            activas_incluidas += 1
+        if tienda_slug in activos_slugs:
+            activas_diferidas += 1
+            print(
+                f"[SUPABASE SYNC] Diferida DB activa {tienda_slug}; "
+                "no se compite con el proceso que la está escribiendo.",
+                flush=True,
+            )
+            continue
+
         dominio = mapa_slugs.get(tienda_slug, "")
-        # Las DB activas se sincronizan incrementalmente. Nunca se rota/detiene
-        # el scraper desde el hilo de sincronización mientras sigue trabajando.
-        rotacion_db = permitir_rotacion and not es_activa
         total += sincronizar_db_sqlite_a_supabase(
             db_path,
             tienda_origen=tienda_slug,
-            permitir_rotacion=rotacion_db,
+            permitir_rotacion=permitir_rotacion,
             dominio_origen=dominio,
             mapa_slugs=mapa_slugs,
         )
-    if activas_incluidas:
+
+    if activas_diferidas:
         print(
-            f"[SUPABASE SYNC] Sincronización incremental de {activas_incluidas} DB activas "
-            f"(máximo {max(1, int(os.getenv('SUPABASE_MAX_LOTES_POR_SYNC', '4')))} lotes por DB); "
-            "los scrapers continúan ejecutándose.",
+            f"[SUPABASE SYNC] {activas_diferidas} DB activas quedan locales y pendientes; "
+            "se reintentarán cuando ya no estén en ejecución.",
             flush=True,
         )
     exportar_observaciones_mercado_pendientes(OUT_DIR)
@@ -796,10 +840,51 @@ def guardar_estado_cloud(clave: str, payload: Dict[str, Any]) -> None:
         print(f"[SUPABASE ERROR guardar_estado ({clave})]: {e}", flush=True)
 
 
+
+def _slug_dominio_metadata(dominio: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", _quitar_www(dominio)).strip("_")
+
+
+def _inferir_metadatos_scraper(archivo: str, codigo: str, mapa_slugs: Optional[Dict[str, str]] = None) -> Dict[str, Optional[str]]:
+    slug = os.path.splitext(os.path.basename(archivo))[0].removeprefix("scraper_")
+    dominio = (mapa_slugs or {}).get(slug, "")
+    if not dominio:
+        # Solo aceptar hosts cuyo slug coincide exactamente con el nombre del archivo.
+        # Así no se inventan dominios al intentar revertir guiones/puntos ambiguos.
+        for host in re.findall(r"https?://(?:www\\.)?([a-z0-9.-]+)", codigo, flags=re.I):
+            host = _quitar_www(host.rstrip("."))
+            if host and _slug_dominio_metadata(host) == slug:
+                dominio = host
+                break
+
+    indicadores = (
+        ("Shopify", r"(?:cdn\\.shopify\\.com|myshopify\\.com|shopify-section|ShopifyAnalytics)"),
+        ("WooCommerce", r"(?:woocommerce|wp-content/plugins/woocommerce|wc-ajax)"),
+        ("PrestaShop", r"(?:prestashop|ps_shoppingcart|id_product)"),
+        ("Magento", r"(?:magento|mage/|form_key|catalog/product/view)"),
+        ("Tienda Nube", r"(?:tiendanube|mitiendanube|nuvemshop)"),
+    )
+    plataformas = [
+        nombre for nombre, patron in indicadores
+        if re.search(patron, codigo, flags=re.I)
+    ]
+    plataforma = plataformas[0] if len(plataformas) == 1 else None
+    return {
+        "dominio": dominio or None,
+        "plataforma": plataforma,
+    }
+
+
 def respaldar_scrapers_generados_cloud() -> int:
     sb = obtener_cliente_supabase()
     if sb is None or not os.path.isdir(OUT_DIR):
         return 0
+    try:
+        from core.procesos import construir_mapa_slug_a_dominio
+        mapa_slugs = construir_mapa_slug_a_dominio()
+    except Exception:
+        mapa_slugs = {}
+
     lote = []
     ahora = datetime.now(timezone.utc).isoformat()
     for ruta in sorted(glob.glob(os.path.join(OUT_DIR, "scraper_*.py"))):
@@ -808,13 +893,24 @@ def respaldar_scrapers_generados_cloud() -> int:
             with open(ruta, "r", encoding="utf-8") as f:
                 codigo = f.read()
             if len(codigo) > 100:
-                lote.append({"archivo": nombre, "codigo": codigo, "updated_at": ahora})
+                metadatos = _inferir_metadatos_scraper(nombre, codigo, mapa_slugs)
+                lote.append({
+                    "archivo": nombre,
+                    "codigo": codigo,
+                    "dominio": metadatos["dominio"],
+                    "plataforma": metadatos["plataforma"],
+                    "updated_at": ahora,
+                })
         except Exception:
             continue
     if not lote:
         return 0
     try:
-        sb.table("scrapers_codigo").upsert(lote, on_conflict="archivo", returning="minimal").execute()
+        sb.table("scrapers_codigo").upsert(
+            lote,
+            on_conflict="archivo",
+            returning="minimal",
+        ).execute()
         return len(lote)
     except Exception as e:
         _registrar_error_integracion_supabase("error_respaldo", e)
