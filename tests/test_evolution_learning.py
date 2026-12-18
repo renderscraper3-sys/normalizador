@@ -9,6 +9,7 @@ from unittest.mock import patch
 from core.memoria_evolutiva import (
     _fusionar_memorias, clasificar_error_scraping, registrar_error_recurrente,
     registrar_fallo_generacion, limpiar_fallo_generacion, cargar_progreso,
+    _reabrir_fallos_recuperables,
 )
 from core import memoria_evolutiva
 from generador import radiografia
@@ -171,6 +172,87 @@ class EvolutionLearningTests(unittest.TestCase):
             self.assertIn("new-quarantine.example", progreso["scrapers_cuarentena"])
             self.assertNotIn("old-failure.example", progreso_2["scrapers_cuarentena"])
             guardar_cloud.assert_called_once()
+
+    def test_reopens_only_gemini_cooldown_and_priority_queue_failures_once(self):
+        progreso = {
+            "generacion_fallida": {
+                "queue.example": {
+                    "dominio": "queue.example", "intentos": 2,
+                    "ultimo_error": "NO_PRIORITY_QUEUE: missing appendleft/append",
+                },
+                "gemini.example": {
+                    "dominio": "gemini.example", "intentos": 2,
+                    "ultimo_error": "Fallo temporal de API Gemini: GEMINI_COOLDOWN_ACTIVO",
+                },
+                "permanent.example": {
+                    "dominio": "permanent.example", "intentos": 2,
+                    "ultimo_error": "EXTRACTOR_NO_MATCH: no product node",
+                },
+            },
+            "scrapers_cuarentena": {
+                "quarantined-queue.example": {
+                    "ultimo_error": "NO_PRIORITY_QUEUE: no appendleft",
+                    "intentos_generacion": 3,
+                },
+                "quarantined-gemini.example": {
+                    "ultimo_error": "Fallo temporal de API Gemini: RESOURCE_EXHAUSTED",
+                    "intentos_generacion": 3,
+                },
+                "quarantined-quality.example": {
+                    "ultimo_error": "GEMINI_QA_RECHAZÓ_MUESTRA",
+                    "intentos_generacion": 3,
+                },
+            },
+        }
+
+        reabiertos = _reabrir_fallos_recuperables(progreso)
+        self.assertEqual(
+            set(reabiertos),
+            {
+                "queue.example", "gemini.example",
+                "quarantined-queue.example", "quarantined-gemini.example",
+            },
+        )
+        self.assertEqual(progreso["generacion_fallida"]["queue.example"]["intentos"], 0)
+        self.assertEqual(progreso["generacion_fallida"]["gemini.example"]["intentos"], 0)
+        self.assertEqual(
+            progreso["generacion_fallida"]["quarantined-gemini.example"]["intentos"], 0
+        )
+        self.assertEqual(
+            progreso["generacion_fallida"]["quarantined-queue.example"]["reabierto_por_version"], 2
+        )
+        self.assertIn("permanent.example", progreso["generacion_fallida"])
+        self.assertIn("quarantined-quality.example", progreso["scrapers_cuarentena"])
+
+        progreso["generacion_fallida"]["queue.example"]["intentos"] = 1
+        self.assertEqual(_reabrir_fallos_recuperables(progreso), [])
+        self.assertEqual(progreso["generacion_fallida"]["queue.example"]["intentos"], 1)
+
+    def test_reopened_failure_keeps_one_time_migration_marker_until_quarantine(self):
+        progreso = {
+            "generacion_fallida": {
+                "queue.example": {
+                    "intentos": 0,
+                    "ultimo_error": "NO_PRIORITY_QUEUE",
+                    "reabierto_por_version": 2,
+                }
+            },
+            "scrapers_cuarentena": {},
+            "cola_ejecucion": ["queue.example"],
+        }
+        registrar_fallo_generacion(progreso, "queue.example", "Shopify", "NO_PRIORITY_QUEUE")
+        self.assertEqual(progreso["generacion_fallida"]["queue.example"]["intentos"], 1)
+        self.assertEqual(
+            progreso["generacion_fallida"]["queue.example"]["reabierto_por_version"], 2
+        )
+        registrar_fallo_generacion(progreso, "queue.example", "Shopify", "NO_PRIORITY_QUEUE")
+        registro = registrar_fallo_generacion(
+            progreso, "queue.example", "Shopify", "NO_PRIORITY_QUEUE"
+        )
+        self.assertEqual(registro["estado"], "CUARENTENA")
+        self.assertEqual(
+            progreso["scrapers_cuarentena"]["queue.example"]["reabierto_por_version"], 2
+        )
 
     def test_validation_cleanup_removes_sqlite_wal_sidecars(self):
         with tempfile.TemporaryDirectory() as tmp:
