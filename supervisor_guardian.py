@@ -309,13 +309,12 @@ def ejecutar_cierre_limpio_cloud(motivo: str) -> None:
         nuevos_tot = st_sb.get("filas_subidas", 0)
         repetidos_tot = st_sb.get("filas_repetidas", 0)
         sqlite_ok = estado_supabase.get("sqlite_saludable", True)
-        integraciones_ok = (
-            estado_supabase["saludable"]
-            and sqlite_ok
-            and not estado_gemini["degradado"]
-            and not estado_gemini["bloqueado"]
-        )
-        exit_code = 0 if integraciones_ok else 1
+        # Gemini es una dependencia de generación/reparación, no de la ejecución
+        # de scrapers ya validados ni de la sincronización. Un 429/cuota agotada
+        # debe quedar visible como degradación, pero no convertir en fallo un ciclo
+        # de scraping y persistencia que terminó correctamente.
+        integraciones_criticas_ok = estado_supabase["saludable"] and sqlite_ok
+        exit_code = 0 if integraciones_criticas_ok else 1
 
         # Dejar un manifiesto explícito para que GitHub Actions pueda continuar
         # la cola en un workflow nuevo cuando el cierre haya sido saludable.
@@ -386,10 +385,16 @@ def ejecutar_cierre_limpio_cloud(motivo: str) -> None:
         registrar_log("[CIERRE LIMPIO][5/5] Enviando resumen y cerrando supervisor.")
         registrar_log(resumen)
         tg_enviar_mensaje(resumen, parse_mode="HTML")
-        if not integraciones_ok:
+        if not integraciones_criticas_ok:
             registrar_log(
-                "[CIERRE LIMPIO] Ejecución terminada con integraciones degradadas; "
+                "[CIERRE LIMPIO] Falló una integración crítica (Supabase o SQLite); "
                 "GitHub Actions recibirá código de salida 1."
+            )
+        elif estado_gemini["degradado"] or estado_gemini["bloqueado"]:
+            registrar_log(
+                "[CIERRE LIMPIO] Scraping y sincronización críticos finalizaron correctamente. "
+                "Gemini queda degradado por cuota/disponibilidad; se informa sin marcar "
+                "como fallida la extracción ya realizada."
             )
     finally:
         sys.stdout.flush()
