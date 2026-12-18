@@ -237,9 +237,11 @@ class ScraperObservabilityTests(unittest.TestCase):
                 "SCRAPER_TELEMETRY_DIR": telemetry,
                 "SCRAPER_DB_PATH": db,
             }
-            with patch.dict(os.environ, env), \\
-                 patch.object(scraper_runner, "_MAX_COLA_URLS", 3), \\
-                 patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", script]):
+            with (
+                patch.dict(os.environ, env),
+                patch.object(scraper_runner, "_MAX_COLA_URLS", 3),
+                patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", script]),
+            ):
                 self.assertEqual(scraper_runner.main(), 0)
             estado = json.loads(Path(telemetry, "estado.json").read_text(encoding="utf-8"))
             self.assertEqual(estado["cola_control"]["limite_por_cola"], 3)
