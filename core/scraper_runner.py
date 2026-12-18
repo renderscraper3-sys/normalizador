@@ -253,6 +253,10 @@ def _finalizar(exit_code: int, status: str, error: str = "") -> None:
         f"productos_delta={ESTADO.get('productos_delta')} | urls_delta={ESTADO.get('urls_delta')}",
         flush=True,
     )
+    print(
+        "[TELEMETRIA COLA] " + json.dumps(ESTADO.get("cola_control", {}), ensure_ascii=False),
+        flush=True,
+    )
 
 
 class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
