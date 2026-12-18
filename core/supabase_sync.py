@@ -256,6 +256,18 @@ def _guardar_observacion_local(
     )
 
 
+def _contar_filas_upsert_confirmadas(respuesta: Any, esperadas: int, tabla: str) -> int:
+    """No confía en un HTTP 2xx con RLS que haya filtrado silenciosamente las filas."""
+    filas = getattr(respuesta, "data", None)
+    cantidad = len(filas) if isinstance(filas, list) else 0
+    if cantidad != int(esperadas):
+        raise RuntimeError(
+            f"UPSERT_NO_CONFIRMADO en {tabla}: esperadas={esperadas}, confirmadas={cantidad}. "
+            "Se conservan los datos locales para reintentar; no se contabiliza como subida."
+        )
+    return cantidad
+
+
 def _sincronizar_observaciones_pendientes(sb: Client, conn: sqlite3.Connection) -> int:
     global _OBSERVACIONES_SYNC_DESHABILITADA
     if _OBSERVACIONES_SYNC_DESHABILITADA:
@@ -282,11 +294,14 @@ def _sincronizar_observaciones_pendientes(sb: Client, conn: sqlite3.Connection) 
     if not payloads:
         return 0
     try:
-        sb.table(SUPABASE_TABLA_OBSERVACIONES).upsert(
+        respuesta = sb.table(SUPABASE_TABLA_OBSERVACIONES).upsert(
             payloads,
             on_conflict="ean,mercado,dominio_origen",
-            returning="minimal",
+            returning="representation",
         ).execute()
+        _contar_filas_upsert_confirmadas(
+            respuesta, len(payloads), SUPABASE_TABLA_OBSERVACIONES
+        )
     except Exception as exc:
         _OBSERVACIONES_SYNC_DESHABILITADA = True
         _registrar_error_integracion_supabase("error_observaciones", exc)
@@ -548,28 +563,37 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     if info_ex["tienda"] == tienda_norm and not cambio_precio:
                         repetidos_propios_en_lote += 1
 
+                confirmadas_nuevas = 0
                 if lote_nuevos:
-                    sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
+                    respuesta_nuevos = sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
                         lote_nuevos,
                         on_conflict="ean",
-                        returning="minimal",
+                        returning="representation",
                     ).execute()
+                    confirmadas_nuevas = _contar_filas_upsert_confirmadas(
+                        respuesta_nuevos, len(lote_nuevos), SUPABASE_TABLA_PRODUCTOS
+                    )
                     _STATS_SB["lotes_enviados"] += 1
                     incrementar_metricas_corrida("supabase", {"lotes_enviados": 1})
 
                 if lote_actualizaciones:
-                    sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
+                    respuesta_actualizaciones = sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
                         lote_actualizaciones,
                         on_conflict="ean",
-                        returning="minimal",
+                        returning="representation",
                     ).execute()
+                    _contar_filas_upsert_confirmadas(
+                        respuesta_actualizaciones,
+                        len(lote_actualizaciones),
+                        SUPABASE_TABLA_PRODUCTOS,
+                    )
                     _STATS_SB["lotes_enviados"] += 1
                     incrementar_metricas_corrida("supabase", {"lotes_enviados": 1})
 
-                if nuevos_en_lote > 0:
-                    total_nuevos_reales += nuevos_en_lote
-                    _STATS_SB["filas_subidas"] += nuevos_en_lote
-                    incrementar_metricas_corrida("supabase", {"filas_subidas": nuevos_en_lote})
+                if confirmadas_nuevas > 0:
+                    total_nuevos_reales += confirmadas_nuevas
+                    _STATS_SB["filas_subidas"] += confirmadas_nuevas
+                    incrementar_metricas_corrida("supabase", {"filas_subidas": confirmadas_nuevas})
                     _REPETIDOS_PROPIOS_CONSECUTIVOS[tienda_norm] = 0
                     _MARGEN_TIENDA_CACHE.pop(tienda_norm, None)
                     umbral_tienda = (
