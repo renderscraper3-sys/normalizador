@@ -291,6 +291,7 @@ def consultar_gemini_con_pool(
     clave_cache: str = "",
     ttl_cache_seg: int = 1800,
     log_fn: Optional[Any] = None,
+    motivo: str = "no_especificado",
 ) -> Tuple[str, str]:
     entradas_keys = _obtener_entradas_api_keys()
     nombre_por_valor = {valor: nombre for nombre, valor in entradas_keys}
@@ -322,10 +323,23 @@ def consultar_gemini_con_pool(
     ultimo_error: Optional[Exception] = None
     intentos_red = 0
     cooldowns_vistos: List[float] = []
+    # Se prueba primero el modelo preferido en todas las cuentas. Así se evita
+    # agotar dos modelos de una misma cuenta antes de dar oportunidad a las demás.
+    # Por defecto: todas las claves en el modelo primario + un fallback de modelo.
+    total_combinaciones = len(keys) * len(modelos)
+    default_max = min(total_combinaciones, len(keys) + 1)
+    try:
+        max_intentos = max(1, min(total_combinaciones, int(
+            os.getenv("GEMINI_MAX_INTENTOS_POR_CONSULTA", str(default_max))
+        )))
+    except (TypeError, ValueError):
+        max_intentos = default_max
 
-    for api_key in keys:
-        idx_real = keys.index(api_key) + 1
-        for modelo in modelos:
+    for modelo in modelos:
+        for api_key in keys:
+            if intentos_red >= max_intentos:
+                break
+            idx_real = keys.index(api_key) + 1
             clave = _id_cooldown(api_key, modelo)
             ahora = time.time()
             with _LOCK_POOL:
@@ -342,70 +356,81 @@ def consultar_gemini_con_pool(
                     _LOGS_COOLDOWN_EMITIDOS.add(clave)
                 continue
 
-            reintentos_503 = 2 if len(keys) == 1 else 1
-            for r_idx in range(reintentos_503):
-                intentos_red += 1
-                try:
-                    if log_fn:
-                        log_fn(
-                            f"[GEMINI POOL] Consultando {modelo} "
-                            f"(Key #{idx_real}/{len(keys)})..."
-                        )
-                    proyecto = registrar_intento(nombre_por_valor.get(api_key, "GEMINI_API_KEY"), api_key, modelo)
-                    # El SDK ya aplica timeout HTTP. No envolver en ThreadPoolExecutor:
-                    # su context manager podía bloquear el supervisor después del timeout.
-                    texto = _llamar_sync(api_key, modelo, prompt, schema_cls, proyecto)
-
-                    etiqueta = f"{modelo} (Key #{idx_real}/{len(keys)})"
-                    with _LOCK_POOL:
-                        _CACHE_RESPUESTAS[hash_prompt] = (
-                            time.monotonic() + ttl_cache_seg,
-                            texto,
-                            etiqueta,
-                        )
-                        _ESTADO_GEMINI["bloqueado"] = False
-                        _ESTADO_GEMINI["degradado"] = False
-                        _ESTADO_GEMINI["ultimo_error"] = ""
-                        _ESTADO_GEMINI["retry_until_epoch"] = 0.0
-                    return texto, etiqueta
-
-                except TimeoutError as err:
-                    ultimo_error = TimeoutError(
-                        f"Timeout HTTP en {modelo}: {str(err)[:160]}"
+            # Un intento por combinación clave/modelo; no repetir 503 en cascada.
+            intentos_red += 1
+            try:
+                if log_fn:
+                    log_fn(
+                        f"[GEMINI POOL] Intento {intentos_red}/{max_intentos}: "
+                        f"{modelo} (Key #{idx_real}/{len(keys)}) | motivo={motivo}"
                     )
+                proyecto = registrar_intento(
+                    nombre_por_valor.get(api_key, "GEMINI_API_KEY"),
+                    api_key,
+                    modelo,
+                    motivo=motivo,
+                )
+                texto = _llamar_sync(api_key, modelo, prompt, schema_cls, proyecto)
+
+                etiqueta = f"{modelo} (Key #{idx_real}/{len(keys)})"
+                with _LOCK_POOL:
+                    _CACHE_RESPUESTAS[hash_prompt] = (
+                        time.monotonic() + ttl_cache_seg,
+                        texto,
+                        etiqueta,
+                    )
+                    _ESTADO_GEMINI["bloqueado"] = False
+                    _ESTADO_GEMINI["degradado"] = False
+                    _ESTADO_GEMINI["ultimo_error"] = ""
+                    _ESTADO_GEMINI["retry_until_epoch"] = 0.0
+                return texto, etiqueta
+
+            except TimeoutError as err:
+                ultimo_error = TimeoutError(
+                    f"Timeout HTTP en {modelo}: {str(err)[:160]}"
+                )
+                if log_fn:
+                    log_fn(
+                        f"[GEMINI POOL] Timeout en {modelo} (Key #{idx_real}); "
+                        "se probará la siguiente combinación."
+                    )
+
+            except Exception as err:
+                ultimo_error = err
+                msg_err = str(err)
+                if "429" in msg_err or "RESOURCE_EXHAUSTED" in msg_err.upper():
+                    demora = _extraer_retry_delay_segundos(msg_err)
+                    registrar_429(proyecto, modelo)
+                    hasta = _registrar_cooldown(api_key, modelo, demora)
+                    cooldowns_vistos.append(hasta)
                     if log_fn:
                         log_fn(
-                            f"[GEMINI POOL] Timeout en {modelo}; se probará el siguiente modelo."
+                            f"[GEMINI CUOTA] {modelo} (Key #{idx_real}/{len(keys)}) "
+                            f"en pausa por {_formatear_espera(demora)}; "
+                            "se intentará otra combinación disponible."
                         )
+                elif "503" in msg_err or "UNAVAILABLE" in msg_err.upper():
+                    hasta = time.time() + 20.0
+                    with _LOCK_POOL:
+                        _COOLDOWNS[clave] = hasta
+                    cooldowns_vistos.append(hasta)
+                elif any(code in msg_err for code in ("400", "INVALID_ARGUMENT")):
+                    # Error de prompt/solicitud: repetirlo con otras cuentas no lo corrige.
                     break
+                else:
+                    if log_fn:
+                        log_fn(
+                            f"[GEMINI POOL] Error no recuperable para esta combinación "
+                            f"({modelo}, Key #{idx_real}): {msg_err[:160]}"
+                        )
+        if intentos_red >= max_intentos:
+            break
 
-                except Exception as err:
-                    ultimo_error = err
-                    msg_err = str(err)
-                    if "429" in msg_err or "RESOURCE_EXHAUSTED" in msg_err.upper():
-                        demora = _extraer_retry_delay_segundos(msg_err)
-                        registrar_429(proyecto, modelo)
-                        hasta = _registrar_cooldown(api_key, modelo, demora)
-                        cooldowns_vistos.append(hasta)
-                        if log_fn:
-                            log_fn(
-                                f"[GEMINI CUOTA] {modelo} (Key #{idx_real}/{len(keys)}) "
-                                f"en pausa por {_formatear_espera(demora)}; "
-                                "se intentará otro modelo/clave disponible."
-                            )
-                        break
-
-                    if "503" in msg_err or "UNAVAILABLE" in msg_err.upper():
-                        if r_idx + 1 < reintentos_503:
-                            time.sleep(2.5)
-                            continue
-                        with _LOCK_POOL:
-                            _COOLDOWNS[clave] = time.time() + 20.0
-                        cooldowns_vistos.append(time.time() + 20.0)
-                        break
-
-                    time.sleep(1.0)
-                    break
+    if log_fn and intentos_red >= max_intentos and max_intentos < total_combinaciones:
+        log_fn(
+            f"[GEMINI POOL] Límite de intentos alcanzado ({max_intentos}/"
+            f"{total_combinaciones}); se conserva el trabajo pendiente."
+        )
 
     ahora = time.time()
     combinaciones_en_cooldown = []
