@@ -11,6 +11,7 @@ from bs4 import XMLParsedAsHTMLWarning
 
 from config import EXIT_CODE_INCIDENTE_SCRAPER, INCIDENTE_FILE, OUT_DIR
 from core.memoria_evolutiva import (cargar_progreso, guardar_progreso, respaldar_todos_los_estados_cloud, registrar_error_recurrente)
+from core.pipeline_continuation import escribir_estado_continuacion
 from core.procesos import gestionar_cola_slots, quitar_www, slug_dominio
 from core.supabase_sync import respaldar_scrapers_generados_cloud
 from core.tiempo_cloud import debe_iniciar_cierre_limpio, resumen_tiempo
@@ -59,6 +60,23 @@ def registrar_incidente_y_salir(
     sys.exit(EXIT_CODE_INCIDENTE_SCRAPER)
 
 
+def _registrar_pendientes_generacion(progreso: Dict[str, Any], restantes: int, motivo: str) -> None:
+    cola_scraping = len(progreso.get("cola_ejecucion", []))
+    estado = escribir_estado_continuacion(
+        pendientes=cola_scraping,
+        pendientes_generacion=max(0, restantes),
+        pendientes_scraping=cola_scraping,
+        motivo=motivo,
+    )
+    print(
+        "[AUTO-CONTINUACIÓN] "
+        f"generación pendiente={estado['pendientes_generacion']} | "
+        f"scraping pendiente={estado['pendientes_scraping']} | "
+        f"total={estado['pendientes']}",
+        flush=True,
+    )
+
+
 def main() -> None:
     modo_auto = "--auto" in sys.argv
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -86,8 +104,10 @@ def main() -> None:
 
     for idx, (sc_tienda, motivo_sc, tienda) in enumerate(pendientes, 1):
         if debe_iniciar_cierre_limpio():
-            print(f"\n[CORTE PREVENTIVO] Deteniendo generación limpiamente ({resumen_tiempo()}).", flush=True)
+            restantes = len(pendientes) - idx + 1
+            print(f"\n[CORTE PREVENTIVO] Deteniendo generación limpiamente ({resumen_tiempo()}); quedan {restantes} tiendas.", flush=True)
             guardar_progreso(progreso, sync_nube=True)
+            _registrar_pendientes_generacion(progreso, restantes, "Corte preventivo durante generación")
             guardar_reporte(reporte)
             respaldar_scrapers_generados_cloud()
             respaldar_todos_los_estados_cloud()
@@ -147,7 +167,9 @@ def main() -> None:
             ok, msg, muestras_db, logs_run = False, "", [], ""
             for intento in range(1, MAX_INTENTOS_INTERNOS + 1):
                 if debe_iniciar_cierre_limpio():
+                    restantes = len(pendientes) - idx + 1
                     guardar_progreso(progreso, sync_nube=True)
+                    _registrar_pendientes_generacion(progreso, restantes, "Corte preventivo durante generación Gemini")
                     respaldar_scrapers_generados_cloud()
                     respaldar_todos_los_estados_cloud()
                     return

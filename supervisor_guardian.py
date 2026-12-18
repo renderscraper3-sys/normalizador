@@ -25,6 +25,7 @@ from config import (
     MAX_SILENCIO_WORKER_SEG,
     OUT_DIR,
 )
+from core.gemini_usage import obtener_reporte_diario
 from core.gemini_pool import (
     descubrir_api_keys,
     obtener_diagnostico_api_keys,
@@ -377,7 +378,8 @@ def ejecutar_cierre_limpio_cloud(motivo: str) -> None:
             f"📊 <b>Extracción local:</b> {diagnostico_scrapers['productos_locales']} productos en {diagnostico_scrapers['bases_con_productos']}/{diagnostico_scrapers['bases_detectadas']} DBs | {diagnostico_scrapers['urls_visitadas']} URLs visitadas | {diagnostico_scrapers['productos_pendientes_supabase']} pendientes de sincronizar\n"
             f"🔌 <b>Integraciones:</b> {estado_integraciones_txt}\n"
             f"🧠 <b>Gemini ({keys_n} claves únicas):</b> {st_tok['llamadas']} llamadas ({st_tok['cache_hits']} caché) | "
-            f"In: {st_tok['tokens_in']} / Out: {st_tok['tokens_out']} tokens"
+            f"In: {st_tok['tokens_in']} / Out: {st_tok['tokens_out']} tokens\n\n"
+            + obtener_reporte_diario()
         )
         registrar_log("[CIERRE LIMPIO][5/5] Enviando resumen y cerrando supervisor.")
         registrar_log(resumen)
