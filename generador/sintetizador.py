@@ -12,6 +12,7 @@ DEFAULT_MEMORIA: Dict[str, Any] = {
     "version": 3,
     "total_exitos": 0,
     "plataformas": {},
+    "infraestructuras": {},
     "patrones_globales": [],
     "anti_patrones": {},
     "reglas_evolutivas_globales": [],
@@ -80,15 +81,21 @@ def cargar_memoria_patrones() -> Dict[str, Any]:
         return _leer_o_hidratar_json(MEMORIA_PATRONES_FILE, "memoria_patrones", DEFAULT_MEMORIA)
 
 
-def construir_contexto_memoria_compacto(plataforma: str) -> str:
+def construir_contexto_memoria_compacto(plataforma: str, radiografia: Dict[str, Any] | None = None) -> str:
     memoria = cargar_memoria_patrones()
     sensores = cargar_sensores_evolutivos()
     plat_key = (plataforma or "Desconocida").strip()
     bloques: List[str] = []
 
+    huella = (radiografia or {}).get("huella_infraestructura") or {}
+    infra_id = str(huella.get("id") or "")
+    patrones_infra = (
+        memoria.get("infraestructuras", {}).get(infra_id, {}).get("patrones", [])
+        if infra_id else []
+    ) or []
     patrones_plat = memoria.get("plataformas", {}).get(plat_key, {}).get("patrones", []) or []
     patrones_globales = memoria.get("patrones_globales", []) or []
-    patrones = (patrones_plat[:4] + patrones_globales[:2])[:6]
+    patrones = (patrones_infra[:3] + patrones_plat[:3] + patrones_globales[:2])[:8]
     if patrones:
         resumen = []
         for i, patron in enumerate(patrones, 1):
@@ -101,7 +108,9 @@ def construir_contexto_memoria_compacto(plataforma: str) -> str:
                 f"fuentes={patron.get('fuentes_datos', [])} selectores={selectores[:8]}\n"
                 f"{str(patron.get('snippet_extractor', ''))[:650]}"
             )
-        bloques.append("PATRONES VALIDADOS (referencias, no copiar a ciegas):\n" + "\n---\n".join(resumen))
+        bloques.append("PATRONES VALIDADOS (primero infraestructura compatible; referencias, no copiar a ciegas):\n" + "\n---\n".join(resumen))
+    if infra_id:
+        bloques.append("HUELLA DE INFRAESTRUCTURA ACTUAL: " + json.dumps(huella, ensure_ascii=False, separators=(",", ":")))
 
     evitar = (
         (memoria.get("anti_patrones", {}).get(plat_key, []) or [])[-6:]
@@ -172,7 +181,7 @@ def generar_codigo_scraper(
     radiografia: Dict[str, Any],
     feedback_error: str = "",
 ) -> Tuple[str, str, str, str]:
-    ctx_mem = construir_contexto_memoria_compacto(str(radiografia.get("plataforma_detectada", "")))
+    ctx_mem = construir_contexto_memoria_compacto(str(radiografia.get("plataforma_detectada", "")), radiografia)
     partes = [REGLAS_SCRAPER_PROMPT]
     if ctx_mem:
         partes.append(ctx_mem)
