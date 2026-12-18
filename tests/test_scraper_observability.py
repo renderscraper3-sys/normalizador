@@ -219,15 +219,14 @@ class ScraperObservabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = os.path.join(tmp, "scraper_test.py")
             with open(script, "w", encoding="utf-8") as f:
-                f.write(
-                    "from collections import deque\\n"
-                    "cola = deque()\\n"
-                    "cola.extend(['https://store.example.com.ar/p/1', "
-                    "'https://store.example.com.ar/p/2', "
-                    "'https://store.example.com.ar/p/3', "
-                    "'https://store.example.com.ar/p/4'])\\n"
-                    "print('COLA_FINAL', len(cola))\\n"
-                )
+                script_code = "\n".join([
+                    "from collections import deque",
+                    "cola = deque()",
+                    "cola.extend(['https://store.example.com.ar/p/1', 'https://store.example.com.ar/p/2', "
+                    "'https://store.example.com.ar/p/3', 'https://store.example.com.ar/p/4'])",
+                    "print('COLA_FINAL', len(cola))",
+                ]) + "\n"
+                f.write(script_code)
             telemetry = os.path.join(tmp, "telemetria")
             db = os.path.join(tmp, "datos.db")
             env = {
