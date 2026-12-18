@@ -81,7 +81,10 @@ def auditar_db_prueba(
         return 0, [], "No se creó el SQLite de prueba."
 
     try:
-        conn = sqlite3.connect(ruta_obj, timeout=2.0)
+        uri = "file:" + ruta_obj.replace("\\", "/") + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=5.0)
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("PRAGMA busy_timeout=5000")
         filas = conn.execute("SELECT ean, nombre, marca, cat1, cat2, precio, url FROM productos").fetchall()
         conn.close()
     except sqlite3.Error as e:
@@ -616,18 +619,42 @@ def validar_scraper_en_vivo(
 
     env_sub = os.environ.copy()
     env_sub["PYTHONIOENCODING"] = "utf-8"
+    intento_validacion = uuid.uuid4().hex[:12]
+    telemetry_dir = os.path.abspath(os.path.join(
+        OUT_DIR, "telemetria_validacion", slug, intento_validacion
+    ))
+    runner_path = os.path.abspath(os.path.join(
+        os.path.dirname(os.path.dirname(__file__)), "core", "scraper_runner.py"
+    ))
+    try:
+        from urllib.parse import urlsplit
+        host_validacion = urlsplit(url_muestra).hostname or ""
+    except ValueError:
+        host_validacion = ""
+    env_sub.update({
+        "SCRAPER_DOMAIN": host_validacion,
+        "SCRAPER_ATTEMPT_ID": intento_validacion,
+        "SCRAPER_RUN_ID": str(os.getenv("GITHUB_RUN_ID") or "validation"),
+        "SCRAPER_TELEMETRY_DIR": telemetry_dir,
+        "SCRAPER_DB_PATH": test_db,
+        "SCRAPER_MAX_PENDING_URLS": "3000",
+        "SCRAPER_MAX_TELEMETRY_EVENTS": "400",
+    })
     inicio = time.time()
 
-    # Redirigir a archivo evita bloquear el crawler si se llena un PIPE sin lector.
+    # Validar bajo el mismo ejecutor acotado que se usa en producción. Antes se
+    # ejecutaba el código Gemini directamente y la cola no tenía límites reales.
     log_test_path = os.path.abspath(os.path.join(OUT_DIR, f"test_{slug}.log"))
-    inicio = time.time()
     proc = None
     logs_txt = ""
     timed_out = False
+    estancado = False
+    ultima_guardada = 0
+    ultima_visita_con_producto = 0
     with open(log_test_path, "w", encoding="utf-8", errors="replace") as f_log:
         proc = subprocess.Popen(
-            [sys.executable, "-u", os.path.abspath(ruta_py), "--max-productos",
-             str(MAX_PRODUCTOS_PRUEBA), "--db", test_db],
+            [sys.executable, "-u", runner_path, os.path.abspath(ruta_py),
+             "--max-productos", str(MAX_PRODUCTOS_PRUEBA), "--db", test_db],
             cwd=os.path.abspath(OUT_DIR),
             stdin=subprocess.DEVNULL,
             stdout=f_log,
@@ -636,7 +663,9 @@ def validar_scraper_en_vivo(
         )
 
         while True:
-            cant_ok, _muestras_ok, _ = auditar_db_prueba(test_db, inicio, tienda_origen=url_muestra, dominio_origen=url_muestra)
+            cant_ok, _muestras_ok, _ = auditar_db_prueba(
+                test_db, inicio, tienda_origen=url_muestra, dominio_origen=url_muestra
+            )
             if cant_ok >= MIN_PRODUCTOS_VALIDACION:
                 if proc.poll() is None:
                     proc.terminate()
@@ -650,12 +679,50 @@ def validar_scraper_en_vivo(
             if proc.poll() is not None:
                 break
 
+            visitadas_log = 0
+            guardadas_log = cant_ok
+            try:
+                texto_log = open(log_test_path, "r", encoding="utf-8", errors="replace").read()
+                coincidencias = re.findall(
+                    r"Visitadas\s*:\s*(\d+).*?Guardadas\s*:\s*(\d+)",
+                    texto_log, flags=re.I,
+                )
+                if coincidencias:
+                    visitadas_log = int(coincidencias[-1][0])
+                    guardadas_log = int(coincidencias[-1][1])
+            except OSError:
+                pass
+            if guardadas_log > ultima_guardada:
+                ultima_guardada = guardadas_log
+                ultima_visita_con_producto = visitadas_log
+
+            if (
+                guardadas_log > 0
+                and visitadas_log - ultima_visita_con_producto >= 30
+            ) or (
+                guardadas_log == 0
+                and visitadas_log >= 80
+            ):
+                estancado = True
+                print(
+                    f"[VALIDACIÓN] ESTANCAMIENTO: visitadas={visitadas_log}, "
+                    f"guardadas={guardadas_log}; se corta la prueba sin relajar calidad.",
+                    file=f_log, flush=True,
+                )
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)
+                break
+
             if (time.time() - inicio) > TIMEOUT_PRUEBA_SEG:
                 timed_out = True
                 proc.kill()
                 proc.wait(timeout=5)
                 break
-            time.sleep(0.8)
+            time.sleep(1.0)
 
     duracion = int(time.time() - inicio)
     cant_ok, muestras_ok, diag_db = auditar_db_prueba(test_db, inicio, tienda_origen=url_muestra, dominio_origen=url_muestra)
@@ -666,6 +733,23 @@ def validar_scraper_en_vivo(
     except OSError:
         logs_txt = ""
 
+    telemetry_summary = ""
+    estado_telemetria = os.path.join(telemetry_dir, "estado.json")
+    try:
+        with open(estado_telemetria, "r", encoding="utf-8") as f_estado:
+            estado_test = json.load(f_estado)
+        http = estado_test.get("http") or {}
+        cola_control = estado_test.get("cola_control") or {}
+        telemetry_summary = (
+            f" | TELEMETRÍA HTTP={http.get('requests', 0)} "
+            f"2xx={http.get('http_2xx', 0)} "
+            f"cola_pendiente={cola_control.get('pendientes_totales', 0)} "
+            f"externas_bloqueadas={cola_control.get('externas_bloqueadas', 0)} "
+            f"error={str(estado_test.get('error') or '')[:180]}"
+        )
+    except (OSError, ValueError, TypeError):
+        pass
+
     if cant_ok >= MIN_PRODUCTOS_VALIDACION:
         gemini_ok, gemini_msg = auditar_calidad_semantica_gemini(muestras_ok[:MIN_PRODUCTOS_VALIDACION], dominio_origen=url_muestra)
         if not gemini_ok:
@@ -674,8 +758,9 @@ def validar_scraper_en_vivo(
 
     cola_log = " | LOG_TAIL=" + " || ".join(logs_txt.splitlines()[-12:]) if logs_txt else ""
     return False, (
-        f"Solo {cant_ok}/{MIN_PRODUCTOS_VALIDACION} válidos (rc={rc}, timeout={timed_out}). "
-        f"{diag_db}{cola_log}"
+        f"Solo {cant_ok}/{MIN_PRODUCTOS_VALIDACION} válidos "
+        f"(rc={rc}, timeout={timed_out}, estancado={estancado}). "
+        f"{diag_db}{telemetry_summary}{cola_log}"
     ), muestras_ok, logs_txt, duracion
 
 
