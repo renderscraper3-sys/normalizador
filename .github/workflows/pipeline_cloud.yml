@@ -62,6 +62,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Ejecutar Supervisor Guardián Cloud
+        id: supervisor
         env:
           MODO_CLOUD: "1"
           MAX_RUNTIME_MIN: "5"
@@ -173,7 +174,7 @@ jobs:
           key: scrapers-db-${{ github.run_id }}
 
       - name: Disparar el siguiente workflow cloud
-        if: always() && steps.continuidad.outputs.dispatch_next == 'true'
+        if: always() && steps.supervisor.outcome != 'cancelled' && steps.continuidad.outputs.dispatch_next == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
