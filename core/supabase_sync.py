@@ -902,13 +902,18 @@ def respaldar_scrapers_generados_cloud() -> int:
                 codigo = f.read()
             if len(codigo) > 100:
                 metadatos = _inferir_metadatos_scraper(nombre, codigo, mapa_slugs)
-                lote.append({
+                registro = {
                     "archivo": nombre,
                     "codigo": codigo,
-                    "dominio": metadatos["dominio"],
-                    "plataforma": metadatos["plataforma"],
                     "updated_at": ahora,
-                })
+                }
+                # No borrar metadatos previamente conocidos cuando esta versión del
+                # archivo no permite inferirlos de forma inequívoca.
+                if metadatos["dominio"]:
+                    registro["dominio"] = metadatos["dominio"]
+                if metadatos["plataforma"]:
+                    registro["plataforma"] = metadatos["plataforma"]
+                lote.append(registro)
         except Exception:
             continue
     if not lote:
