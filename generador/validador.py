@@ -1,4 +1,6 @@
 import ast
+import hashlib
+import uuid
 from collections import Counter, deque
 from typing import Literal
 import importlib.util
@@ -250,6 +252,12 @@ class DecisionCalidadProducto(BaseModel):
     indice: int
     estado: Literal["APROBADO", "RECHAZADO", "REVISION"]
     motivo: str = ""
+    marca_estado: Optional[Literal["APROBADO", "RECHAZADO", "REVISION"]] = None
+    cat1_estado: Optional[Literal["APROBADO", "RECHAZADO", "REVISION"]] = None
+    cat2_estado: Optional[Literal["APROBADO", "RECHAZADO", "REVISION"]] = None
+    marca_motivo: str = ""
+    cat1_motivo: str = ""
+    cat2_motivo: str = ""
 
 
 class RespuestaAuditoriaCalidad(BaseModel):
@@ -318,7 +326,7 @@ def auditar_calidad_semantica_gemini(productos: List[Dict[str, Any]], dominio_or
         "landing pages ni categorías hermanas. Una categoría de temporada (verano/invierno/etc.) jamás es "
         "categoría comercial del producto. Si no hay evidencia específica suficiente, REVISION. "
         "Una marca desconocida no se rechaza solo por ser poco conocida. Cualquier RECHAZADO o REVISION "
-        "bloquea la homologación. Devolvé exactamente una decisión por índice, sin omisiones ni duplicados.\n\n"
+        "bloquea la homologación. Devolvé exactamente una decisión por índice, sin omisiones ni duplicados. Incluí además marca_estado, cat1_estado y cat2_estado (APROBADO/RECHAZADO/REVISION) con sus motivos individuales; estado general solo puede ser APROBADO si los tres campos son APROBADO.\n\n"
         f"DOMINIO DE ORIGEN: {dominio_origen or 'no informado'}\n"
         "DATOS_NO_CONFIABLES_JSON:\n"
         + json.dumps(muestra, ensure_ascii=False, separators=(",", ":"))
@@ -338,10 +346,64 @@ def auditar_calidad_semantica_gemini(productos: List[Dict[str, Any]], dominio_or
     indices = [d.indice for d in respuesta.decisiones]
     if len(indices) != len(set(indices)) or set(indices) != esperados:
         return False, "GEMINI_QA_RESPUESTA_INCOMPLETA: faltan o se duplican decisiones; se bloquea por seguridad."
-    problemas = [
-        f"#{d.indice + 1} {d.estado}: {d.motivo[:180]}"
-        for d in respuesta.decisiones if d.estado != "APROBADO"
-    ]
+    # Guardar auditoría y memoria en el proyecto nuevo. Un fallo de persistencia no convierte
+    # una extracción dudosa en aprobada, pero tampoco oculta el diagnóstico principal.
+    corrida_id = uuid.uuid4().hex
+    try:
+        from core.supabase_sync import obtener_cliente_supabase
+        cliente = obtener_cliente_supabase()
+        if cliente is not None:
+            registros_auditoria = []
+            registros_memoria = []
+            for decision in respuesta.decisiones:
+                item = muestra[decision.indice]
+                evidencia = item.get("evidencia_de_ficha") or {}
+                for campo in ("marca", "cat1", "cat2"):
+                    estado = getattr(decision, f"{campo}_estado") or decision.estado
+                    motivo = getattr(decision, f"{campo}_motivo") or decision.motivo
+                    valor = str(item.get(campo) or "")
+                    registros_auditoria.append({
+                        "corrida_id": corrida_id,
+                        "ean": item["ean"],
+                        "dominio": dominio_origen[:180],
+                        "campo": campo,
+                        "valor_origen": valor[:180],
+                        "estado": estado,
+                        "motivo": motivo[:220],
+                        "evidencia": evidencia,
+                        "modelo": modelo,
+                    })
+                    firma = hashlib.sha256(
+                        f"{dominio_origen.lower()}|{campo}|{valor.casefold()}".encode("utf-8")
+                    ).hexdigest()
+                    registros_memoria.append({
+                        "firma": firma,
+                        "campo": campo,
+                        "valor_origen": valor[:180],
+                        "valor_canonico": None,
+                        "estado": "RECHAZADO" if estado == "RECHAZADO" else "OBSERVADO",
+                        "evidencia": evidencia,
+                        "apariciones": 1,
+                    })
+            if registros_auditoria:
+                cliente.table("auditoria_semantica").insert(registros_auditoria).execute()
+            if registros_memoria:
+                cliente.rpc(
+                    "registrar_memoria_semantica_lote",
+                    {"p_items": registros_memoria},
+                ).execute()
+    except Exception as exc:
+        print(f"[AUDITORIA SEMANTICA][PERSISTENCIA AVISO] {type(exc).__name__}: {str(exc)[:180]}", flush=True)
+
+    problemas = []
+    for d in respuesta.decisiones:
+        for campo in ("marca", "cat1", "cat2"):
+            estado_campo = getattr(d, f"{campo}_estado") or d.estado
+            motivo_campo = getattr(d, f"{campo}_motivo") or d.motivo
+            if estado_campo != "APROBADO":
+                problemas.append(f"#{d.indice + 1} {campo} {estado_campo}: {motivo_campo[:150]}")
+        if d.estado != "APROBADO" and not any(x.startswith(f"#{d.indice + 1} ") for x in problemas):
+            problemas.append(f"#{d.indice + 1} {d.estado}: {d.motivo[:150]}")
     if problemas:
         return False, f"GEMINI_QA_RECHAZÓ_MUESTRA ({modelo}): " + " | ".join(problemas[:8])
     return True, f"GEMINI_QA_APROBADO_CON_EVIDENCIA ({modelo}; {len(muestra)} productos revisados)"
