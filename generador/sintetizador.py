@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 import re
@@ -18,6 +19,68 @@ DEFAULT_MEMORIA: Dict[str, Any] = {
     "reglas_evolutivas_globales": [],
     "errores_recurrentes": [],
 }
+
+
+def normalizar_pragmas_sqlite_multisentencia(codigo: str) -> str:
+    """Convierte conn.execute('PRAGMA A; PRAGMA B') en llamadas independientes."""
+    try:
+        arbol = ast.parse(codigo)
+    except SyntaxError:
+        return codigo
+
+    lineas = codigo.splitlines(keepends=True)
+    inicios = []
+    acumulado = 0
+    for linea in lineas:
+        inicios.append(acumulado)
+        acumulado += len(linea)
+
+    def offset(lineno: int, columna_bytes: int) -> int:
+        linea = lineas[lineno - 1]
+        columna = len(linea.encode("utf-8")[:columna_bytes].decode("utf-8"))
+        return inicios[lineno - 1] + columna
+
+    reemplazos = []
+    for nodo in ast.walk(arbol):
+        if not isinstance(nodo, ast.Expr) or not isinstance(nodo.value, ast.Call):
+            continue
+        llamada = nodo.value
+        if (
+            not isinstance(llamada.func, ast.Attribute)
+            or llamada.func.attr != "execute"
+            or len(llamada.args) != 1
+            or llamada.keywords
+        ):
+            continue
+        try:
+            sql = ast.literal_eval(llamada.args[0])
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(sql, str):
+            continue
+        sentencias = [parte.strip().rstrip(";").strip() for parte in sql.split(";") if parte.strip()]
+        if len(sentencias) < 2 or not all(re.match(r"^PRAGMA\\b", parte, re.I) for parte in sentencias):
+            continue
+
+        linea = lineas[nodo.lineno - 1]
+        inicio_col = len(linea.encode("utf-8")[:nodo.col_offset].decode("utf-8"))
+        prefijo = linea[:inicio_col]
+        if prefijo.strip():
+            continue
+        indentacion = re.match(r"[ \\t]*", linea).group(0)
+        funcion_execute = ast.get_source_segment(codigo, llamada.func)
+        if not funcion_execute:
+            continue
+        reemplazo = ("\\n" + indentacion).join(
+            f"{funcion_execute}({sentencia!r})" for sentencia in sentencias
+        )
+        inicio = offset(nodo.lineno, nodo.col_offset)
+        fin = offset(nodo.end_lineno, nodo.end_col_offset)
+        reemplazos.append((inicio, fin, reemplazo))
+
+    for inicio, fin, reemplazo in sorted(reemplazos, reverse=True):
+        codigo = codigo[:inicio] + reemplazo + codigo[fin:]
+    return codigo
 
 REGLAS_SCRAPER_PROMPT = """
 Eres un ingeniero senior de Web Scraping en Python. Genera un scraper completo, rápido, profundo y anti-trampas para esta tienda NO-VTEX.
@@ -46,7 +109,7 @@ REGLAS OBLIGATORIAS:
    - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
 6. SQLITE Y CLI:
    - Soportar `--max-productos` (int, default `0`) y `--db` (str, default `"datos_{slug}.db"`).
-   - Conectar con `sqlite3.connect(db_path, timeout=30.0)`; configurar `PRAGMA busy_timeout=30000`, `PRAGMA journal_mode=WAL` y `PRAGMA synchronous=NORMAL` antes de iniciar el rastreo, manejando errores SQLite sin perder el scraper.
+   - Conectar con `sqlite3.connect(db_path, timeout=30.0)` y configurar `PRAGMA busy_timeout=30000`, `PRAGMA journal_mode=WAL` y `PRAGMA synchronous=NORMAL` antes de iniciar el rastreo. Cada PRAGMA debe ejecutarse en una llamada independiente a `conn.execute()`; está prohibido concatenar varias sentencias con punto y coma dentro de `execute()`. Manejar errores SQLite sin perder el scraper.
    - Tablas: `productos (ean TEXT PRIMARY KEY, nombre TEXT, marca TEXT, cat1 TEXT, cat2 TEXT, precio REAL, url TEXT, scraped_at TEXT)` y `urls_visitadas (url TEXT PRIMARY KEY)`.
    - CONFIRMACIÓN INCREMENTAL: hacer `commit()` como máximo cada 10 productos insertados/actualizados y también al registrar URLs visitadas. Nunca acumular todos los INSERT hasta el final. El contador `Guardadas` solo aumenta después de un commit exitoso; emitir el log de progreso después del commit para que el sincronizador externo pueda leer filas ya confirmadas.
    - Imprimir `[PROGRESO] Visitadas: X | Guardadas: Y | Cola: Z | Delay: {delay}s` con `flush=True`.
@@ -65,6 +128,7 @@ REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
 16. VALIDACIÓN SEMÁNTICA DE CADA FILA: nunca mapear el nombre del comercio, su ciudad, dominio, encabezado, footer o plataforma (PrestaShop, Shopify, WooCommerce, Tienda Nube, Magento, VTEX, etc.) a `marca`. La marca solo se extrae de evidencia de producto (Product.brand, fabricante, meta/itemprop o bloque de especificaciones). Si no existe evidencia explícita, devolver None.
 17. `cat1` y `cat2` deben ser categorías del producto y formar una jerarquía real. PROHIBIDO extraer `Marcas`, menús, filtros, breadcrumbs globales, títulos del sitio, EAN/GTIN o el nombre del producto como categoría. No emparejar categorías hermanas (ej. Aceites > Sal). Si no se puede demostrar la relación padre-hijo, devolver None y no guardar esa fila.
 18. Antes de insertar en SQLite, validar cada dict/list item de forma independiente: EAN GS1, nombre comercial, marca real, cat1 y cat2 coherentes. Rechazar la fila completa ante cualquier campo desplazado o dudoso; nunca completar campos con valores de otra columna ni inventarlos.\n19. PROHIBIDO usar temporada, verano, invierno, primavera, otoño, liquidación, sale, ofertas, novedades, colecciones, campañas o landing pages como cat1/cat2. Son páginas de navegación/promoción, no taxonomía del producto.\n20. No usar categorías por defecto como Almacén, General, Otros o la primera categoría del menú para rellenar campos faltantes. La ausencia de evidencia debe producir None y rechazo de esa fila.\n21. La evidencia de marca debe proceder de Product.brand/manufacturer, meta de producto o especificación explícita. La evidencia de categoría debe proceder de Product.category o breadcrumbs específicos de la ficha; nunca del menú global, header, footer ni de la ruta del CMS.
+22. Usar únicamente identificadores Python ASCII (`a-z`, `A-Z`, `0-9`, `_`). No introducir nombres Unicode ni caracteres invisibles en variables o funciones. Importar funciones de `urllib.parse` al nivel del módulo; no volver a importar localmente nombres como `urlencode` dentro de una función que ya los utiliza.
 
 FORMATO DE RESPUESTA OBLIGATORIO:
 ===ESTRATEGIA===
@@ -210,6 +274,7 @@ def parsear_respuesta_delimitada(texto_raw: str) -> Tuple[str, str, str]:
         lineas.pop(0)
 
     codigo_limpio = "\n".join(lineas).strip()
+    codigo_limpio = normalizar_pragmas_sqlite_multisentencia(codigo_limpio)
     return estrategia, analisis, (codigo_limpio + "\n" if codigo_limpio else "")
 
 
