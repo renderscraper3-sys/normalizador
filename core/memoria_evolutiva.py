@@ -441,13 +441,16 @@ def _reabrir_fallos_recuperables(progreso: Dict[str, Any]) -> list[str]:
     for dominio, registro in list(fallos.items()):
         if not isinstance(registro, dict):
             continue
+        host = str(dominio or "").strip().lower().removeprefix("www.")
+        if not host or host in validados or host in descartados:
+            continue
         if (
             _es_fallo_reintentable_por_mejora(registro.get("ultimo_error"))
             and int(registro.get("reabierto_por_version", 0) or 0) < 2
         ):
             registro["intentos"] = 0
             registro["reabierto_por_version"] = 2
-            reabiertos.append(str(dominio))
+            reabiertos.append(host)
 
     for dominio, registro in list(cuarentena.items()):
         if not isinstance(registro, dict):
