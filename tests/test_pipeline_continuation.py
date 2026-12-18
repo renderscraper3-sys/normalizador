@@ -42,6 +42,40 @@ class PipelineContinuationTests(unittest.TestCase):
             self.assertFalse(guardado["continuar"])
             self.assertEqual(guardado["pendientes"], 0)
 
+
+    def test_generation_backlog_is_counted_with_scraping_queue(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "pipeline_continuation.json"
+            estado = escribir_estado_continuacion(
+                pendientes=3,
+                pendientes_generacion=548,
+                pendientes_scraping=3,
+                motivo="Corte durante generación",
+                ruta=str(path),
+            )
+            self.assertTrue(estado["continuar"])
+            self.assertEqual(estado["pendientes"], 551)
+            self.assertEqual(estado["pendientes_generacion"], 548)
+            self.assertEqual(estado["pendientes_scraping"], 3)
+
+    def test_supervisor_close_preserves_generation_backlog(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "pipeline_continuation.json"
+            escribir_estado_continuacion(
+                pendientes=0,
+                pendientes_generacion=8,
+                pendientes_scraping=0,
+                ruta=str(path),
+            )
+            estado = escribir_estado_continuacion(
+                pendientes=3,
+                motivo="Cierre limpio",
+                ruta=str(path),
+            )
+            self.assertEqual(estado["pendientes"], 11)
+            self.assertEqual(estado["pendientes_generacion"], 8)
+            self.assertEqual(estado["pendientes_scraping"], 3)
+
     def test_negative_pending_count_is_clamped_to_zero(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "pipeline_continuation.json"
