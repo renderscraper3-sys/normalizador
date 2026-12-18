@@ -74,13 +74,37 @@ class SqliteSyncContentionTests(unittest.TestCase):
             ):
                 supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
 
-            self.assertEqual(sync_db.call_count, 2)
+            # The live scraper owns its SQLite file. Only the completed DB is synced.
+            self.assertEqual(sync_db.call_count, 1)
             llamadas = {
                 os.path.basename(call.args[0]): call.kwargs
                 for call in sync_db.call_args_list
             }
-            self.assertFalse(llamadas[f"datos_{active_slug}.db"]["permitir_rotacion"])
+            self.assertNotIn(f"datos_{active_slug}.db", llamadas)
             self.assertTrue(llamadas[f"datos_{completed_slug}.db"]["permitir_rotacion"])
+
+
+    def test_sync_fails_closed_when_active_process_state_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = os.path.join(tmp, "datos_store_active_com_ar.db")
+            sqlite3.connect(db_path).close()
+            with (
+                patch.object(supabase_sync, "OUT_DIR", tmp),
+                patch(
+                    "core.procesos.construir_mapa_slug_a_dominio",
+                    side_effect=RuntimeError("registry unavailable"),
+                ),
+                patch(
+                    "core.procesos.obtener_scrapers_activos",
+                    side_effect=RuntimeError("registry unavailable"),
+                ),
+                patch.object(supabase_sync, "sincronizar_db_sqlite_a_supabase") as sync_db,
+                patch.object(supabase_sync, "exportar_observaciones_mercado_pendientes"),
+            ):
+                total = supabase_sync.sincronizar_todas_las_dbs()
+
+            self.assertEqual(total, 0)
+            sync_db.assert_not_called()
 
     def test_sqlite_lock_error_is_not_misreported_as_remote_supabase_failure(self):
         supabase_sync._ESTADO_INTEGRACION_SUPABASE.update({

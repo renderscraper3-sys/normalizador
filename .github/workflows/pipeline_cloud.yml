@@ -126,7 +126,10 @@ jobs:
 
       - name: Detectar si queda trabajo en la cola
         id: continuidad
-        if: success()
+        # El supervisor puede cerrar limpiamente y devolver exit code 1 por una
+        # integración degradada recuperable (por ejemplo, SQLite ocupada). La
+        # continuidad debe ejecutarse igualmente si dejó un manifiesto válido.
+        if: always()
         run: |
           python - <<'PY'
           import json
@@ -156,7 +159,7 @@ jobs:
           PY
 
       - name: Disparar el siguiente workflow cloud
-        if: success() && steps.continuidad.outputs.dispatch_next == 'true'
+        if: always() && steps.continuidad.outputs.dispatch_next == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -8,7 +8,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import memoria_evolutiva, procesos, scraper_runner, supabase_sync
-from generador.sintetizador import REGLAS_SCRAPER_PROMPT
+from generador.sintetizador import (
+    REGLAS_SCRAPER_PROMPT,
+    normalizar_pragmas_sqlite_multisentencia,
+    normalizar_imports_urllib_locales,
+    validar_identificadores_python_ascii,
+)
 from core.scraper_telemetria import (
     cargar_evidencias_html,
     evaluar_rendimiento_intento,
@@ -216,7 +221,7 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(segundo["fallos_consecutivos"], 2)
             self.assertTrue(segundo["cuarentena_recomendada"])
 
-    def test_incremental_sync_includes_active_scraper_database_without_rotating_it(self):
+    def test_incremental_sync_defers_active_scraper_database(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = os.path.join(tmp, "datos_active_example_com_ar.db")
             sqlite3.connect(db_path).close()
@@ -239,16 +244,75 @@ class ScraperObservabilityTests(unittest.TestCase):
             ):
                 total = supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
 
-            self.assertEqual(total, 3)
-            self.assertEqual(len(llamadas), 1)
-            self.assertEqual(llamadas[0][0], db_path)
-            self.assertFalse(llamadas[0][1]["permitir_rotacion"])
+            self.assertEqual(total, 0)
+            self.assertEqual(llamadas, [])
+
+
+
+    def test_local_urllib_parse_import_is_moved_to_module_scope(self):
+        source = """def build_query(url):
+    query = urlencode({'url': url})
+    from urllib.parse import urlencode
+    return query
+"""
+        normalized = normalizar_imports_urllib_locales(source)
+        self.assertIn("from urllib.parse import urlencode", normalized)
+        self.assertNotIn("    from urllib.parse import urlencode", normalized)
+        namespace = {}
+        exec(normalized, namespace)
+        self.assertEqual(namespace["build_query"]("https://example.com"), "url=https%3A%2F%2Fexample.com")
+
+    def test_non_ascii_python_identifiers_are_rejected(self):
+        source = """def extraer_producto():
+    categoría = 1
+    return categoría
+"""
+        with self.assertRaisesRegex(ValueError, "no ASCII"):
+            validar_identificadores_python_ascii(source)
+
+    def test_scraper_backup_metadata_is_inferred_from_filename_and_code(self):
+        metadata = supabase_sync._inferir_metadatos_scraper(
+            "scraper_store_example_com_ar.py",
+            """requests.get('https://store.example.com.ar/producto/1')
+# wp-content/plugins/woocommerce
+""",
+        )
+        self.assertEqual(metadata["dominio"], "store.example.com.ar")
+        self.assertEqual(metadata["plataforma"], "WooCommerce")
+
+    def test_scraper_backup_does_not_guess_ambiguous_domain_without_evidence(self):
+        metadata = supabase_sync._inferir_metadatos_scraper(
+            "scraper_store_example_com_ar.py",
+            "import requests\\n",
+        )
+        self.assertIsNone(metadata["dominio"])
+        self.assertIsNone(metadata["plataforma"])
 
     def test_scraper_generation_requires_incremental_sqlite_commits(self):
         self.assertIn("PRAGMA journal_mode=WAL", REGLAS_SCRAPER_PROMPT)
         self.assertIn("timeout=30.0", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("Cada PRAGMA debe ejecutarse en una llamada independiente", REGLAS_SCRAPER_PROMPT)
         self.assertIn("como máximo cada 10 productos", REGLAS_SCRAPER_PROMPT)
         self.assertIn("solo aumenta después de un commit exitoso", REGLAS_SCRAPER_PROMPT)
+
+    def test_generated_multi_pragma_execute_is_split_into_safe_statements(self):
+        from generador.sintetizador import normalizar_pragmas_sqlite_multisentencia
+
+        source = "\n".join([
+            "def configure(conn):",
+            '    conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=30000")',
+        ])
+        normalized = normalizar_pragmas_sqlite_multisentencia(source)
+        compile(normalized, "<normalized-scraper>", "exec")
+        self.assertEqual(normalized.count("conn.execute("), 3)
+        self.assertNotIn("WAL;", normalized)
+
+    def test_multi_pragma_normalizer_leaves_non_pragma_sql_untouched(self):
+        source = "conn.execute('SELECT 1; SELECT 2')\n"
+        self.assertEqual(
+            normalizar_pragmas_sqlite_multisentencia(source),
+            source,
+        )
 
     def test_runner_enforces_queue_guard_inside_generated_scraper_process(self):
         with tempfile.TemporaryDirectory() as tmp:
