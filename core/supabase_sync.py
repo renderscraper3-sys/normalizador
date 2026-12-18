@@ -687,8 +687,13 @@ def exportar_observaciones_mercado_pendientes(directorio: str = OUT_DIR) -> str:
         from core.procesos import obtener_scrapers_activos, slug_dominio
         activos_slugs = {slug_dominio(dominio) for dominio in obtener_scrapers_activos()}
     except Exception as exc:
+        activos_slugs = {
+            os.path.basename(path).replace("datos_", "").replace(".db", "")
+            for path in glob.glob(os.path.join(directorio, "datos_*.db"))
+        }
         print(
-            f"[MERCADOS] No se pudo consultar procesos activos antes de exportar: {str(exc)[:140]}",
+            f"[MERCADOS] No se pudo consultar procesos activos ({str(exc)[:140]}); "
+            "se difiere la exportación de todas las DB por seguridad.",
             flush=True,
         )
 
@@ -768,10 +773,13 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
         }
     except Exception as exc:
         mapa_slugs = {}
-        activos_slugs = set()
+        activos_slugs = {
+            os.path.basename(path).replace("datos_", "").replace(".db", "")
+            for path in glob.glob(os.path.join(OUT_DIR, "datos_*.db"))
+        }
         print(
             f"[SUPABASE SYNC] No se pudo consultar el registro de procesos activos: {str(exc)[:140]}. "
-            "Se intentará sincronizar las DB detectadas.",
+            "Se difiere la sincronización de todas las DB por seguridad.",
             flush=True,
         )
 
