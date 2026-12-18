@@ -32,6 +32,9 @@ from generador.radiografia import cargar_sensores_evolutivos, guardar_sensores_e
 from generador.sintetizador import DEFAULT_MEMORIA
 
 MIN_PRODUCTOS_VALIDACION = 10
+# El crawler puede guardar filas que luego rechaza el control semántico.
+# Se le da margen para reunir 10 productos válidos sin relajar los criterios.
+MAX_PRODUCTOS_PRUEBA = MIN_PRODUCTOS_VALIDACION * 2
 TIMEOUT_PRUEBA_SEG = 95
 
 def validar_ean_gs1(codigo: Any) -> Optional[str]:
@@ -383,7 +386,11 @@ def auditar_calidad_semantica_gemini(productos: List[Dict[str, Any]], dominio_or
         "o especificación explícita dentro del bloque principal del producto. No uses nombre del comercio, "
         "dominio, logo, header, footer, menú ni texto promocional como marca. "
         "CATEGORÍAS: APROBADAS únicamente si cat1/cat2 son categorías comerciales del producto respaldadas "
-        "por Product.category o breadcrumbs de la ficha del producto y forman una jerarquía padre-hija. "
+        "por Product.category o breadcrumbs específicos de la ficha y forman una jerarquía padre-hija "
+        "cuando existen dos niveles. EXCEPCIÓN: si la evidencia muestra una taxonomía comercial de un "
+        "solo nivel, se permite cat1=cat2 cuando ambos repiten exactamente esa única categoría; no "
+        "inventes un subnivel ni rechaces esa repetición por sí sola. Rechazá la repetición si contradice "
+        "una jerarquía de varios niveles o no tiene respaldo en la ficha. "
         "No uses navegación global, menú, filtros, URL del CMS, campaña, colección, temporada, ofertas, "
         "landing pages ni categorías hermanas. Una categoría de temporada (verano/invierno/etc.) jamás es "
         "categoría comercial del producto. Si no hay evidencia específica suficiente, REVISION. "
@@ -620,7 +627,7 @@ def validar_scraper_en_vivo(
     with open(log_test_path, "w", encoding="utf-8", errors="replace") as f_log:
         proc = subprocess.Popen(
             [sys.executable, "-u", os.path.abspath(ruta_py), "--max-productos",
-             str(MIN_PRODUCTOS_VALIDACION), "--db", test_db],
+             str(MAX_PRODUCTOS_PRUEBA), "--db", test_db],
             cwd=os.path.abspath(OUT_DIR),
             stdin=subprocess.DEVNULL,
             stdout=f_log,
