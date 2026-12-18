@@ -49,7 +49,7 @@ class SqliteSyncContentionTests(unittest.TestCase):
                 supabase_sync._obtener_lock_sync_db(equivalent),
             )
 
-    def test_live_scraper_database_is_skipped_by_periodic_sync(self):
+    def test_live_scraper_database_is_synced_incrementally_without_rotation(self):
         with tempfile.TemporaryDirectory() as tmp:
             active_slug = "store_active_com_ar"
             completed_slug = "store_done_com_ar"
@@ -74,8 +74,13 @@ class SqliteSyncContentionTests(unittest.TestCase):
             ):
                 supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
 
-            self.assertEqual(sync_db.call_count, 1)
-            self.assertEqual(sync_db.call_args.args[0], os.path.join(tmp, f"datos_{completed_slug}.db"))
+            self.assertEqual(sync_db.call_count, 2)
+            llamadas = {
+                os.path.basename(call.args[0]): call.kwargs
+                for call in sync_db.call_args_list
+            }
+            self.assertFalse(llamadas[f"datos_{active_slug}.db"]["permitir_rotacion"])
+            self.assertTrue(llamadas[f"datos_{completed_slug}.db"]["permitir_rotacion"])
 
     def test_sqlite_lock_error_is_not_misreported_as_remote_supabase_failure(self):
         supabase_sync._ESTADO_INTEGRACION_SUPABASE.update({
