@@ -255,18 +255,17 @@ class ScraperObservabilityTests(unittest.TestCase):
     def test_generated_multi_pragma_execute_is_split_into_safe_statements(self):
         from generador.sintetizador import normalizar_pragmas_sqlite_multisentencia
 
-        source = (
-            "def configure(conn):\\n"
-            "    conn.execute(\\\"PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; "
-            "PRAGMA busy_timeout=30000\\\")\\n"
-        )
+        source = "\n".join([
+            "def configure(conn):",
+            '    conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=30000")',
+        ])
         normalized = normalizar_pragmas_sqlite_multisentencia(source)
         compile(normalized, "<normalized-scraper>", "exec")
         self.assertEqual(normalized.count("conn.execute("), 3)
         self.assertNotIn("WAL;", normalized)
 
     def test_multi_pragma_normalizer_leaves_non_pragma_sql_untouched(self):
-        source = "conn.execute('SELECT 1; SELECT 2')\\n"
+        source = "conn.execute('SELECT 1; SELECT 2')\n"
         self.assertEqual(
             normalizar_pragmas_sqlite_multisentencia(source),
             source,
