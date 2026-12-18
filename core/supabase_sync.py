@@ -645,6 +645,10 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     _STATS_SB["lotes_enviados"] += 1
                     incrementar_metricas_corrida("supabase", {"lotes_enviados": 1})
 
+                if repetidos_propios_en_lote > 0:
+                    _STATS_SB["filas_repetidas"] += repetidos_propios_en_lote
+                    incrementar_metricas_corrida("supabase", {"filas_repetidas": repetidos_propios_en_lote})
+
                 if confirmadas_nuevas > 0:
                     total_nuevos_reales += confirmadas_nuevas
                     _STATS_SB["filas_subidas"] += confirmadas_nuevas
@@ -657,8 +661,6 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     )
                 elif repetidos_propios_en_lote > 0:
                     _REPETIDOS_PROPIOS_CONSECUTIVOS[tienda_norm] += repetidos_propios_en_lote
-                    _STATS_SB["filas_repetidas"] += repetidos_propios_en_lote
-                    incrementar_metricas_corrida("supabase", {"filas_repetidas": repetidos_propios_en_lote})
 
             if rowids_procesados:
                 marcadores = ",".join("?" for _ in rowids_procesados)
