@@ -365,6 +365,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._aceptadas = 0
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
         self._modo_urls = False
+        self._host_scraper = _HOST_SCRAPER
         super().__init__()
         _COLAS_ACOTADAS.append(self)
         self.extend(iterable)
@@ -383,12 +384,11 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         except ValueError:
             return ""
 
-    @classmethod
-    def _es_host_permitido(cls, item):
-        host = cls._host(item)
-        if not host or not _HOST_SCRAPER:
+    def _es_host_permitido(self, item):
+        host = self._host(item)
+        if not host or not self._host_scraper:
             return bool(host)
-        return host == _HOST_SCRAPER or host.endswith("." + _HOST_SCRAPER)
+        return host == self._host_scraper or host.endswith("." + self._host_scraper)
 
     def _cantidad_urls(self):
         return sum(1 for item in self if self._es_host_permitido(item))
