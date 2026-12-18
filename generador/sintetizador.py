@@ -28,7 +28,7 @@ REGLAS OBLIGATORIAS:
    - `nombre`: nombre limpio del producto (incluyendo variante/tono/gramaje si hay varias).
    - `marca`: marca real (JSON-LD, meta, `.brand`, especificaciones). PROHIBIDO inventar `'Genérica'` o `'Sin Marca'`; si falta marca real, devolver `None`.
    - `cat1`: categoría principal real. PROHIBIDO usar `'Inicio'`, `'Home'`, `'Tienda'`, `'Productos'`, `'Catálogo'`, `'Otros'`, `'General'`; si no hay categoría real, devolver `None`.
-   - `cat2`: subcategoría real; si la tienda solo tiene 1 nivel de categoría, repetir `cat1` en `cat2` (nunca dejar `cat2` vacío).
+   - `cat2`: subcategoría real. Repetir `cat1` en `cat2` únicamente cuando la ficha o taxonomía de producto demuestre que la tienda tiene un solo nivel; si no hay evidencia, devolver None y no guardar la fila.
    - Opcionales: `precio` (float), `url` (str).
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
@@ -60,7 +60,7 @@ REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
 15. Si la memoria registra una causa recurrente, explicar en ===ANALISIS=== qué decisión concreta la previene; no repetir una solución fallida sin hipótesis nueva.
 16. VALIDACIÓN SEMÁNTICA DE CADA FILA: nunca mapear el nombre del comercio, su ciudad, dominio, encabezado, footer o plataforma (PrestaShop, Shopify, WooCommerce, Tienda Nube, Magento, VTEX, etc.) a `marca`. La marca solo se extrae de evidencia de producto (Product.brand, fabricante, meta/itemprop o bloque de especificaciones). Si no existe evidencia explícita, devolver None.
 17. `cat1` y `cat2` deben ser categorías del producto y formar una jerarquía real. PROHIBIDO extraer `Marcas`, menús, filtros, breadcrumbs globales, títulos del sitio, EAN/GTIN o el nombre del producto como categoría. No emparejar categorías hermanas (ej. Aceites > Sal). Si no se puede demostrar la relación padre-hijo, devolver None y no guardar esa fila.
-18. Antes de insertar en SQLite, validar cada dict/list item de forma independiente: EAN GS1, nombre comercial, marca real, cat1 y cat2 coherentes. Rechazar la fila completa ante cualquier campo desplazado o dudoso; nunca completar campos con valores de otra columna ni inventarlos.
+18. Antes de insertar en SQLite, validar cada dict/list item de forma independiente: EAN GS1, nombre comercial, marca real, cat1 y cat2 coherentes. Rechazar la fila completa ante cualquier campo desplazado o dudoso; nunca completar campos con valores de otra columna ni inventarlos.\n19. PROHIBIDO usar temporada, verano, invierno, primavera, otoño, liquidación, sale, ofertas, novedades, colecciones, campañas o landing pages como cat1/cat2. Son páginas de navegación/promoción, no taxonomía del producto.\n20. No usar categorías por defecto como Almacén, General, Otros o la primera categoría del menú para rellenar campos faltantes. La ausencia de evidencia debe producir None y rechazo de esa fila.\n21. La evidencia de marca debe proceder de Product.brand/manufacturer, meta de producto o especificación explícita. La evidencia de categoría debe proceder de Product.category o breadcrumbs específicos de la ficha; nunca del menú global, header, footer ni de la ruta del CMS.
 
 FORMATO DE RESPUESTA OBLIGATORIO:
 ===ESTRATEGIA===
