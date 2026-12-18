@@ -12,25 +12,40 @@ def escribir_estado_continuacion(
     pendientes: int,
     motivo: str = "",
     ruta: str | None = None,
+    pendientes_generacion: int | None = None,
+    pendientes_scraping: int | None = None,
 ) -> dict[str, Any]:
-    """Escribe un manifiesto atómico para decidir si debe iniciarse otro workflow.
+    """Escribe un manifiesto atómico para continuar tanto generación como scraping.
 
-    Solo marca continuidad cuando la cola persistida tiene elementos pendientes.
-    El workflow posterior, además, exige que el cierre anterior haya sido exitoso.
+    Si el cierre del supervisor no informa pendientes de generación, conserva los
+    que haya registrado el worker al alcanzar el límite de tiempo.
     """
-    total_pendientes = max(0, int(pendientes))
+    destino = os.path.abspath(
+        ruta or os.environ.get("PIPELINE_CONTINUATION_FILE", "pipeline_continuation.json")
+    )
+    generacion = pendientes_generacion
+    if generacion is None:
+        try:
+            with open(destino, "r", encoding="utf-8") as previo:
+                generacion = int(json.load(previo).get("pendientes_generacion", 0))
+        except (OSError, ValueError, TypeError, AttributeError):
+            generacion = 0
+    total_generacion = max(0, int(generacion or 0))
+    total_scraping = max(
+        0,
+        int(pendientes if pendientes_scraping is None else pendientes_scraping),
+    )
+    total_pendientes = total_generacion + total_scraping
     estado: dict[str, Any] = {
         "continuar": total_pendientes > 0,
         "pendientes": total_pendientes,
+        "pendientes_generacion": total_generacion,
+        "pendientes_scraping": total_scraping,
         "motivo": str(motivo or ""),
         "run_id": os.environ.get("GITHUB_RUN_ID") or None,
         "run_number": os.environ.get("GITHUB_RUN_NUMBER") or None,
         "generado_en_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-
-    destino = os.path.abspath(
-        ruta or os.environ.get("PIPELINE_CONTINUATION_FILE", "pipeline_continuation.json")
-    )
     directorio = os.path.dirname(destino)
     os.makedirs(directorio, exist_ok=True)
     temporal = destino + ".tmp"
