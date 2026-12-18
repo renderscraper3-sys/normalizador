@@ -11,6 +11,11 @@ on:
     paths:
       - ".github/workflows/pipeline_cloud.yml"
       - "core/pipeline_continuation.py"
+      - "core/**"
+      - "generador/**"
+      - "supervisor/**"
+      - "generar_scrapers_no_vtex.py"
+      - "config.py"
       - "supervisor_guardian.py"
 
 concurrency:
