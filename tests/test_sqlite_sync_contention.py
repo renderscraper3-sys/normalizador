@@ -74,12 +74,13 @@ class SqliteSyncContentionTests(unittest.TestCase):
             ):
                 supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
 
-            self.assertEqual(sync_db.call_count, 2)
+            # The live scraper owns its SQLite file. Only the completed DB is synced.
+            self.assertEqual(sync_db.call_count, 1)
             llamadas = {
                 os.path.basename(call.args[0]): call.kwargs
                 for call in sync_db.call_args_list
             }
-            self.assertFalse(llamadas[f"datos_{active_slug}.db"]["permitir_rotacion"])
+            self.assertNotIn(f"datos_{active_slug}.db", llamadas)
             self.assertTrue(llamadas[f"datos_{completed_slug}.db"]["permitir_rotacion"])
 
     def test_sqlite_lock_error_is_not_misreported_as_remote_supabase_failure(self):
