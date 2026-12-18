@@ -215,6 +215,37 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(segundo["fallos_consecutivos"], 2)
             self.assertTrue(segundo["cuarentena_recomendada"])
 
+    def test_runner_enforces_queue_guard_inside_generated_scraper_process(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = os.path.join(tmp, "scraper_test.py")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(
+                    "from collections import deque\\n"
+                    "cola = deque()\\n"
+                    "cola.extend(['https://store.example.com.ar/p/1', "
+                    "'https://store.example.com.ar/p/2', "
+                    "'https://store.example.com.ar/p/3', "
+                    "'https://store.example.com.ar/p/4'])\\n"
+                    "print('COLA_FINAL', len(cola))\\n"
+                )
+            telemetry = os.path.join(tmp, "telemetria")
+            db = os.path.join(tmp, "datos.db")
+            env = {
+                "SCRAPER_DOMAIN": "store.example.com.ar",
+                "SCRAPER_ATTEMPT_ID": "test-queue",
+                "SCRAPER_RUN_ID": "unit-test",
+                "SCRAPER_TELEMETRY_DIR": telemetry,
+                "SCRAPER_DB_PATH": db,
+            }
+            with patch.dict(os.environ, env), \\
+                 patch.object(scraper_runner, "_MAX_COLA_URLS", 3), \\
+                 patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", script]):
+                self.assertEqual(scraper_runner.main(), 0)
+            estado = json.loads(Path(telemetry, "estado.json").read_text(encoding="utf-8"))
+            self.assertEqual(estado["cola_control"]["limite_por_cola"], 3)
+            self.assertEqual(estado["cola_control"]["pendientes_totales"], 3)
+            self.assertEqual(estado["cola_control"]["descartadas_por_limite"], 1)
+
     def test_runner_queue_guard_caps_deduplicates_and_preserves_priority(self):
         queue = scraper_runner._BoundedUniqueDeque(maxlen=3)
         queue.append("https://store.example.com.ar/producto/1")
