@@ -282,6 +282,35 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(estado["cola_control"]["pendientes_totales"], 3)
             self.assertEqual(estado["cola_control"]["descartadas_por_limite"], 1)
 
+    def test_runner_blocks_external_urls_and_caps_total_unique_urls(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com.ar"),
+            patch.object(scraper_runner, "_MAX_URLS_UNICAS_COLA", 3),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque(maxlen=10)
+            queue.append("https://store.example.com.ar/p/1")
+            queue.append("https://cdn.store.example.com.ar/p/2")
+            queue.append("https://other.example.net/p/3")
+            queue.append("https://store.example.com.ar/p/4")
+            self.assertEqual(len(queue), 3)
+            queue.append("https://store.example.com.ar/p/5")
+            summary = queue.resumen_control()
+            self.assertEqual(summary["limite_urls_unicas"], 3)
+            self.assertEqual(summary["externas_bloqueadas"], 1)
+            self.assertEqual(summary["descartadas_por_limite"], 2)
+
+    def test_runner_sqlite_connection_enables_wal_and_busy_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "hardened.db")
+            conn = scraper_runner._conectar_sqlite_seguro(db)
+            mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+            timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+            sync = conn.execute("PRAGMA synchronous").fetchone()[0]
+            conn.close()
+            self.assertEqual(mode.lower(), "wal")
+            self.assertEqual(timeout, 30000)
+            self.assertEqual(sync, 1)
+
     def test_runner_queue_guard_caps_deduplicates_and_preserves_priority(self):
         queue = scraper_runner._BoundedUniqueDeque(maxlen=3)
         queue.append("https://store.example.com.ar/producto/1")
