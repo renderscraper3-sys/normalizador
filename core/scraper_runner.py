@@ -693,6 +693,9 @@ def main() -> int:
         collections.deque = _DEQUE_ORIGINAL
         sqlite3.connect = _SQLITE_CONNECT_ORIGINAL
         _finalizar(exit_code, status, error)
+        # Evita que pruebas u otros módulos escriban en rutas temporales ya cerradas.
+        _RUTA_EVENTOS = None
+        _RUTA_EVENTOS_COLA = None
 
     return exit_code
 
