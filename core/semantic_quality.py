@@ -126,3 +126,53 @@ def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
         "h1": " ".join(h1.stripped_strings)[:180] if h1 else "",
         "jsonld_product_names": product_names[:5],
     }
+
+
+def validar_campos_contra_evidencia(producto: Dict[str, Any], evidencia: Dict[str, Any]) -> List[str]:
+    """Exige que marca y categorías aparezcan en señales de la ficha, no en el menú."""
+    motivos: List[str] = []
+    if not isinstance(evidencia, dict) or evidencia.get("error"):
+        return ["FICHA_SIN_EVIDENCIA_DESCARGABLE"]
+
+    marcas = []
+    categorias = []
+    rutas: List[List[str]] = []
+    for item in evidencia.get("jsonld_products") or []:
+        if item.get("brand"):
+            marcas.append(str(item["brand"]))
+        categoria = str(item.get("category") or "").strip()
+        if categoria:
+            partes = [x.strip() for x in re.split(r"\s*(?:>|/|\\\\|»|›)\s*", categoria) if x.strip()]
+            if partes:
+                rutas.append(partes)
+                categorias.extend(partes)
+    marcas.extend(evidencia.get("meta_brand") or [])
+    marcas.extend(evidencia.get("specification_brand") or [])
+    breadcrumbs = [str(x).strip() for x in (evidencia.get("product_breadcrumbs") or []) if str(x).strip()]
+    if breadcrumbs:
+        rutas.append(breadcrumbs)
+        categorias.extend(breadcrumbs)
+
+    marca = normalizar_semantica(producto.get("marca"))
+    marcas_norm = {normalizar_semantica(x) for x in marcas if normalizar_semantica(x)}
+    if not marca or marca not in marcas_norm:
+        motivos.append("MARCA_SIN_EVIDENCIA_EXPLICITA_EN_FICHA")
+
+    cat1 = normalizar_semantica(producto.get("cat1"))
+    cat2 = normalizar_semantica(producto.get("cat2"))
+    cats_norm = {normalizar_semantica(x) for x in categorias if normalizar_semantica(x)}
+    if not cat1 or cat1 not in cats_norm:
+        motivos.append("CAT1_SIN_EVIDENCIA_EN_TAXONOMIA_DE_FICHA")
+    if not cat2 or cat2 not in cats_norm:
+        motivos.append("CAT2_SIN_EVIDENCIA_EN_TAXONOMIA_DE_FICHA")
+
+    if cat1 and cat2 and cat1 != cat2:
+        jerarquia = False
+        for ruta in rutas:
+            ruta_norm = [normalizar_semantica(x) for x in ruta]
+            if cat1 in ruta_norm and cat2 in ruta_norm and ruta_norm.index(cat1) < ruta_norm.index(cat2):
+                jerarquia = True
+                break
+        if not jerarquia:
+            motivos.append("CATEGORIAS_SIN_JERARQUIA_DEMOSTRABLE_EN_FICHA")
+    return list(dict.fromkeys(motivos))
