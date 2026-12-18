@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-import fcntl
 import hashlib
+import html
 import json
 import os
 import tempfile
 from datetime import datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows fallback
+    fcntl = None
 
 from config import OUT_DIR
 
@@ -29,7 +34,8 @@ def _actualizar(mutador) -> dict[str, Any]:
     os.makedirs(os.path.dirname(os.path.abspath(RUTA_USO)), exist_ok=True)
     lock_path = RUTA_USO + ".lock"
     with open(lock_path, "a+", encoding="utf-8") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if fcntl is not None:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         try:
             data = _leer_json()
             mutador(data)
@@ -45,7 +51,8 @@ def _actualizar(mutador) -> dict[str, Any]:
                     os.remove(temporal)
             return data
         finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+            if fcntl is not None:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
 def _proyectos_configurados() -> dict[str, str]:
@@ -151,6 +158,7 @@ def obtener_reporte_diario() -> str:
         project_label = project if configured else "Proyecto sin mapear · " + project.split(":")[1]
         lines.append(f"\n<b>{project_label}</b>")
         for model, stats in sorted(models.items()):
+            model = html.escape(str(model))
             requests = int(stats.get("requests", 0))
             limit = limits.get(project, {}).get(model)
             percent = f"{min(999.9, requests * 100 / limit):.1f}%" if limit else "N/D"
