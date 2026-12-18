@@ -109,6 +109,50 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             ):
                 self.assertEqual(queue._cantidad_urls(), 1)
 
+    def test_priority_eviction_uses_rightmost_url_without_scanning_mixed_queue(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/product/two")
+            with patch.object(
+                queue,
+                "_es_host_permitido",
+                wraps=queue._es_host_permitido,
+            ) as host_check:
+                queue.appendleft("https://store.example.com/product/three")
+            self.assertEqual(
+                list(queue),
+                [
+                    "https://store.example.com/product/three",
+                    "https://store.example.com/product/one",
+                ],
+            )
+            self.assertEqual(queue._cantidad_urls(), 2)
+            self.assertEqual(host_check.call_count, 2)
+
+    def test_priority_eviction_falls_back_for_mixed_deque(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/product/two")
+            queue.append("auxiliary")
+            queue.appendleft("https://store.example.com/product/three")
+        self.assertEqual(
+            list(queue),
+            [
+                "https://store.example.com/product/three",
+                "https://store.example.com/product/one",
+                "auxiliary",
+            ],
+        )
+        self.assertEqual(queue._cantidad_urls(), 2)
+
     def test_short_p_route_is_ambiguous_unless_it_has_product_identifier(self):
         self.assertEqual(
             scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),
