@@ -98,7 +98,10 @@ def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: An
         return
     candidato = item[0] if isinstance(item, (tuple, list)) and item else item
     url = str(candidato) if isinstance(candidato, str) else repr(item)[:500]
-    path = urlsplit(url).path.lower() if isinstance(candidato, str) else ""
+    try:
+        path = urlsplit(url).path.lower() if isinstance(candidato, str) else ""
+    except ValueError:
+        path = ""
     if re.search(r"/(?:p|producto|product|articulo|item)/", path):
         tipo = "producto_probable"
     elif re.search(r"(?:page|pagina|p=|paged=|offset=)", url, re.I):
