@@ -200,6 +200,7 @@ def main() -> None:
             continue
 
         retest_parche = False
+        gemini_pausado = False
         if os.path.exists(ruta_scraper) and os.path.exists(INCIDENTE_FILE):
             with open(INCIDENTE_FILE, "r", encoding="utf-8") as f:
                 inc_prev = json.load(f)
@@ -219,7 +220,6 @@ def main() -> None:
             )
         else:
             ok, msg, muestras_db, logs_run = False, "", [], ""
-            gemini_pausado = False
             for intento in range(1, MAX_INTENTOS_INTERNOS + 1):
                 if debe_iniciar_cierre_limpio():
                     restantes = len(pendientes) - idx + 1
