@@ -44,7 +44,10 @@ def resolver_supabase_key(entorno=None) -> str:
 SUPABASE_KEY = resolver_supabase_key()
 SUPABASE_TABLA_PRODUCTOS = os.getenv("SUPABASE_TABLA_PRODUCTOS", "productos").strip()
 SUPABASE_TABLA_ESTADO = os.getenv("SUPABASE_TABLA_ESTADO", "pipeline_estado").strip()
-SUPABASE_TABLA_OBSERVACIONES = os.getenv("SUPABASE_TABLA_OBSERVACIONES", "observaciones_productos").strip()\nSUPABASE_TABLA_SCRAPERS = os.getenv("SUPABASE_TABLA_SCRAPERS", "scrapers_codigo").strip()\nSUPABASE_TABLA_AUDITORIA = os.getenv("SUPABASE_TABLA_AUDITORIA", "auditoria_semantica").strip()\nSUPABASE_TABLA_MEMORIA = os.getenv("SUPABASE_TABLA_MEMORIA", "memoria_semantica").strip()
+SUPABASE_TABLA_OBSERVACIONES = os.getenv("SUPABASE_TABLA_OBSERVACIONES", "observaciones_productos").strip()
+SUPABASE_TABLA_SCRAPERS = os.getenv("SUPABASE_TABLA_SCRAPERS", "scrapers_codigo").strip()
+SUPABASE_TABLA_AUDITORIA = os.getenv("SUPABASE_TABLA_AUDITORIA", "auditoria_semantica").strip()
+SUPABASE_TABLA_MEMORIA = os.getenv("SUPABASE_TABLA_MEMORIA", "memoria_semantica").strip()
 SUPABASE_BATCH_SIZE = int(os.getenv("SUPABASE_BATCH_SIZE", "60"))
 
 # Rutas y carpetas
