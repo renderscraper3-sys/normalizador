@@ -245,10 +245,28 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(total, 0)
             self.assertEqual(llamadas, [])
 
+
+    def test_scraper_backup_metadata_is_inferred_from_filename_and_code(self):
+        metadata = supabase_sync._inferir_metadatos_scraper(
+            "scraper_store_example_com_ar.py",
+            "requests.get('https://store.example.com.ar/producto/1')\\n"
+            "# wp-content/plugins/woocommerce\\n",
+        )
+        self.assertEqual(metadata["dominio"], "store.example.com.ar")
+        self.assertEqual(metadata["plataforma"], "WooCommerce")
+
+    def test_scraper_backup_does_not_guess_ambiguous_domain_without_evidence(self):
+        metadata = supabase_sync._inferir_metadatos_scraper(
+            "scraper_store_example_com_ar.py",
+            "import requests\\n",
+        )
+        self.assertIsNone(metadata["dominio"])
+        self.assertIsNone(metadata["plataforma"])
+
     def test_scraper_generation_requires_incremental_sqlite_commits(self):
         self.assertIn("PRAGMA journal_mode=WAL", REGLAS_SCRAPER_PROMPT)
         self.assertIn("timeout=30.0", REGLAS_SCRAPER_PROMPT)
-        self.assertIn("cada PRAGMA debe ejecutarse en una llamada independiente", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("Cada PRAGMA debe ejecutarse en una llamada independiente", REGLAS_SCRAPER_PROMPT)
         self.assertIn("como máximo cada 10 productos", REGLAS_SCRAPER_PROMPT)
         self.assertIn("solo aumenta después de un commit exitoso", REGLAS_SCRAPER_PROMPT)
 
