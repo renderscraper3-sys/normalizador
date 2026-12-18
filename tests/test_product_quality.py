@@ -211,7 +211,7 @@ class StoreOriginContextTests(unittest.TestCase):
         }
         with patch(
             "generador.validador._obtener_evidencia_semantica_url",
-            return_value={"jsonld_products":[{"brand":"Marca Comercial","category":"Almacén > Galletitas"}],"product_breadcrumbs":["Almacén","Galletitas"]},
+            return_value={"jsonld_products":[{"brand":"Kurecolor","category":"ARTISTICA > LAPICES Y MARCADORES ARTISTICOS"}],"product_breadcrumbs":["ARTISTICA","LAPICES Y MARCADORES ARTISTICOS"]},
         ), patch(
             "generador.validador.consultar_gemini_con_pool",
             return_value=(json.dumps(response), "gemini-test"),
