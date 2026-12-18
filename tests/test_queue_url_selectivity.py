@@ -53,7 +53,7 @@ class SelectiveUrlQueueTests(unittest.TestCase):
 
     def test_external_only_deques_are_not_treated_as_scraper_url_queues(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
-            queue = scraper_runner._BoundedUniqueDeque(maxlen=1)
+            queue = scraper_runner._BoundedUniqueDeque()
             queue.extend([
                 "https://cdn.example.net/a",
                 "https://cdn.example.net/b",
