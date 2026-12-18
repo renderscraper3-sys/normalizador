@@ -45,9 +45,10 @@ REGLAS OBLIGATORIAS:
    - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
 6. SQLITE Y CLI:
    - Soportar `--max-productos` (int, default `0`) y `--db` (str, default `"datos_{slug}.db"`).
+   - Conectar con `sqlite3.connect(db_path, timeout=30.0)`; configurar `PRAGMA busy_timeout=30000`, `PRAGMA journal_mode=WAL` y `PRAGMA synchronous=NORMAL` antes de iniciar el rastreo, manejando errores SQLite sin perder el scraper.
    - Tablas: `productos (ean TEXT PRIMARY KEY, nombre TEXT, marca TEXT, cat1 TEXT, cat2 TEXT, precio REAL, url TEXT, scraped_at TEXT)` y `urls_visitadas (url TEXT PRIMARY KEY)`.
+   - CONFIRMACIÓN INCREMENTAL: hacer `commit()` como máximo cada 10 productos insertados/actualizados y también al registrar URLs visitadas. Nunca acumular todos los INSERT hasta el final. El contador `Guardadas` solo aumenta después de un commit exitoso; emitir el log de progreso después del commit para que el sincronizador externo pueda leer filas ya confirmadas.
    - Imprimir `[PROGRESO] Visitadas: X | Guardadas: Y | Cola: Z | Delay: {delay}s` con `flush=True`.
-7. SINTAXIS PYTHON ESTRICTA:
    - PROHIBIDO usar el operador walrus (`:=`) o asignaciones encadenadas como `x += t = 1`. Usa siempre incrementos simples en una línea (`visitadas += 1`).
 
 
