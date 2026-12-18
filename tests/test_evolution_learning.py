@@ -14,7 +14,9 @@ from core import memoria_evolutiva
 from generador import radiografia
 from generador.sintetizador import REGLAS_SCRAPER_PROMPT, construir_contexto_memoria_compacto
 from generador.triaje import normalizar_tiendas_entrada
-from generador.validador import auditar_db_prueba, validar_ean_gs1, verificar_soporte_paginacion
+from generador.validador import (
+    auditar_db_prueba, eliminar_archivo_seguro, validar_ean_gs1, verificar_soporte_paginacion,
+)
 
 
 class EvolutionLearningTests(unittest.TestCase):
@@ -94,6 +96,16 @@ class EvolutionLearningTests(unittest.TestCase):
         self.assertNotIn("a.example", progreso["cola_ejecucion"])
         self.assertIn("a.example", progreso["scrapers_cuarentena"])
         limpiar_fallo_generacion(progreso, "b.example")
+
+    def test_validation_cleanup_removes_sqlite_wal_sidecars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "test_store.db")
+            paths = [db, db + "-wal", db + "-shm", db + "-journal"]
+            for path in paths:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("test")
+            eliminar_archivo_seguro(db)
+            self.assertTrue(all(not os.path.exists(path) for path in paths))
 
     def test_repeated_failure_taxonomy(self):
         self.assertEqual(
