@@ -461,12 +461,20 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             super().appendleft(item)
             return
         if self._cantidad_urls() >= self._limite_scraper:
-            items = list(self)
-            indice = next((i for i in range(len(items) - 1, -1, -1) if self._es_host_permitido(items[i])), None)
-            if indice is not None:
-                expulsado = items.pop(indice)
-                super().clear()
-                super().extend(items)
+            # En colas URL homogéneas, el último elemento suele ser la URL más
+            # antigua: expulsarla directamente evita reconstruir miles de items
+            # en cada inserción prioritaria. Mantener fallback para deques mixtas.
+            expulsado = None
+            if self and self._es_host_permitido(self[-1]):
+                expulsado = super().pop()
+            else:
+                items = list(self)
+                indice = next((i for i in range(len(items) - 1, -1, -1) if self._es_host_permitido(items[i])), None)
+                if indice is not None:
+                    expulsado = items.pop(indice)
+                    super().clear()
+                    super().extend(items)
+            if expulsado is not None:
                 self._urls_pendientes = max(0, self._urls_pendientes - 1)
                 self._descartadas += 1
                 _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=self._cantidad_urls(), replacement=_url_cola_para_log(_extraer_url_cola(item)))
