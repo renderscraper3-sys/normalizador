@@ -16,6 +16,7 @@ on:
       - "supervisor/**"
       - "generar_scrapers_no_vtex.py"
       - "config.py"
+      - "tests/**"
       - "supervisor_guardian.py"
 
 concurrency:
