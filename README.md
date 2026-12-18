@@ -307,8 +307,8 @@ La configuración se centraliza en `config.py`, que ejecuta `load_dotenv()`. Las
 | `GEMINI_MODEL` | Modelo preferido. | `gemini-3.5-flash-lite`. |
 | `TIMEOUT_GEMINI_SEG` | Timeout de consulta Gemini. | 45 segundos. |
 | `SUPABASE_URL` | URL del proyecto Supabase. | Necesaria para sincronización. |
-| `SUPABASE_KEY` | Clave API usada por el cliente Supabase. | Necesaria para sincronización. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Alternativa a `SUPABASE_KEY` en la configuración principal. | Opcional; tratar como secreto privilegiado. |
+| `SUPABASE_KEY` | Clave API heredada; se usa solo si falta `SUPABASE_SERVICE_ROLE_KEY`. | Opcional; fallback de compatibilidad. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Credencial de servidor del proyecto nuevo, prioritaria sobre `SUPABASE_KEY`. | Requerida para sincronizar y escribir auditorías; tratar como secreto privilegiado. |
 | `SUPABASE_TABLA_PRODUCTOS` | Tabla destino de productos. | `productos`. |
 | `SUPABASE_TABLA_ESTADO` | Tabla de estado/progreso. | `pipeline_estado`. |
 | `SUPABASE_BATCH_SIZE` | Filas procesadas por lote SQLite. | 60. |
