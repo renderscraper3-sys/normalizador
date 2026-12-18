@@ -296,6 +296,9 @@ def registrar_fallo_generacion(
         "huella_infraestructura": str((huella_infraestructura or {}).get("id") or ""),
         "ultima_falla": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
+    reabierto_por_version = int(previo.get("reabierto_por_version", 0) or 0)
+    if reabierto_por_version:
+        registro["reabierto_por_version"] = reabierto_por_version
     if intentos >= max(1, int(max_intentos)):
         progreso.setdefault("scrapers_cuarentena", {})[host] = {
             "motivo": "Generación fallida en varios workflows; requiere nueva evidencia o revisión.",
@@ -303,6 +306,7 @@ def registrar_fallo_generacion(
             "ultimo_error": registro["ultimo_error"],
             "huella_infraestructura": registro["huella_infraestructura"],
             "ultima_falla": registro["ultima_falla"],
+            **({"reabierto_por_version": reabierto_por_version} if reabierto_por_version else {}),
         }
         fallos.pop(host, None)
         progreso["cola_ejecucion"] = [
@@ -397,6 +401,83 @@ def sincronizar_aprendizaje_desde_cloud(forzar: bool = False) -> None:
         _reportar_error_sync("sensores_radiografia", exc)
 
 
+def _es_fallo_reintentable_por_mejora(detalle: object) -> bool:
+    texto = str(detalle or "").upper()
+    marcadores = (
+        "NO_PRIORITY_QUEUE",
+        "GEMINI_COOLDOWN_ACTIVO",
+        "FALLO TEMPORAL DE API GEMINI",
+        "GEMINI_QA_NO_DISPONIBLE",
+        "RESOURCE_EXHAUSTED",
+        "QUOTA_EXCEEDED",
+        "HTTP 429",
+        "HTTP 503",
+        "HTTP 504",
+        "DEADLINE_EXCEEDED",
+    )
+    return any(marcador in texto for marcador in marcadores)
+
+
+def _reabrir_fallos_recuperables(progreso: Dict[str, Any]) -> list[str]:
+    """Reabre una sola vez cuarentenas causadas por cuota temporal o cola incompleta."""
+    fallos = progreso.get("generacion_fallida")
+    if not isinstance(fallos, dict):
+        fallos = {}
+        progreso["generacion_fallida"] = fallos
+    cuarentena = progreso.get("scrapers_cuarentena")
+    if not isinstance(cuarentena, dict):
+        cuarentena = {}
+        progreso["scrapers_cuarentena"] = cuarentena
+    validados = {
+        str(d).strip().lower().removeprefix("www.")
+        for d in progreso.get("scrapers_validados", [])
+    }
+    descartados = {
+        str(d).strip().lower().removeprefix("www.")
+        for d in progreso.get("descartados_triaje", [])
+    }
+    reabiertos: list[str] = []
+
+    for dominio, registro in list(fallos.items()):
+        if not isinstance(registro, dict):
+            continue
+        host = str(dominio or "").strip().lower().removeprefix("www.")
+        if not host or host in validados or host in descartados:
+            continue
+        if (
+            _es_fallo_reintentable_por_mejora(registro.get("ultimo_error"))
+            and int(registro.get("reabierto_por_version", 0) or 0) < 2
+        ):
+            registro["intentos"] = 0
+            registro["reabierto_por_version"] = 2
+            reabiertos.append(host)
+
+    for dominio, registro in list(cuarentena.items()):
+        if not isinstance(registro, dict):
+            continue
+        if (
+            not _es_fallo_reintentable_por_mejora(registro.get("ultimo_error"))
+            or int(registro.get("reabierto_por_version", 0) or 0) >= 2
+        ):
+            continue
+        host = str(dominio or "").strip().lower().removeprefix("www.")
+        if not host or host in validados or host in descartados:
+            continue
+        cuarentena.pop(dominio, None)
+        fallos[host] = {
+            "dominio": host,
+            "plataforma": str(registro.get("plataforma") or "GENERAL"),
+            "intentos": 0,
+            "ultimo_error": str(registro.get("ultimo_error") or registro.get("motivo") or "")[:1200],
+            "huella_infraestructura": str(registro.get("huella_infraestructura") or ""),
+            "ultima_falla": str(registro.get("ultima_falla") or ""),
+            "reabierto_por_version": 2,
+        }
+        reabiertos.append(host)
+
+    return sorted(set(reabiertos))
+
+
 def cargar_progreso() -> Dict[str, Any]:
     sincronizar_aprendizaje_desde_cloud(forzar=False)
     default_prog = {
@@ -469,6 +550,17 @@ def cargar_progreso() -> Dict[str, Any]:
                 flush=True,
             )
             migrado = True
+
+        recuperables = _reabrir_fallos_recuperables(progreso)
+        if recuperables:
+            print(
+                f"[MIGRACIÓN REINTENTOS] Reabiertas/reset {len(recuperables)} tiendas "
+                "por cooldown Gemini transitorio o NO_PRIORITY_QUEUE: "
+                + ", ".join(recuperables[:16]),
+                flush=True,
+            )
+            migrado = True
+
         if migrado:
             _escribir_json_atomico(PROGRESO_FILE, progreso)
     if migrado:
