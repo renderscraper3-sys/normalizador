@@ -45,7 +45,7 @@ CATEGORIAS_INVALIDAS_SYNC = CATEGORIAS_INVALIDAS
 MAX_REPETIDOS_PROPIOS = 120
 
 _CLIENTE_SB: Optional[Client] = None
-_STATS_SB = {"filas_subidas": 0, "filas_actualizadas": 0, "filas_repetidas": 0, "filas_existentes_otros": 0, "filas_marcadas_sincronizadas": 0, "lotes_enviados": 0}
+_STATS_SB = {"filas_subidas": 0, "filas_actualizadas": 0, "filas_repetidas": 0, "filas_existentes_otros": 0, "filas_procesadas_localmente": 0, "lotes_enviados": 0}
 _REPETIDOS_PROPIOS_CONSECUTIVOS: Dict[str, int] = defaultdict(int)
 _MARGEN_TIENDA_CACHE: Dict[str, int] = {}
 _OBSERVACIONES_SYNC_DESHABILITADA = False
@@ -130,7 +130,7 @@ def obtener_estadisticas_supabase() -> Dict[str, int]:
         "filas_actualizadas": int(persistidas.get("filas_actualizadas", 0)),
         "filas_repetidas": int(persistidas.get("filas_repetidas", 0)),
         "filas_existentes_otros": int(persistidas.get("filas_existentes_otros", 0)),
-        "filas_marcadas_sincronizadas": int(persistidas.get("filas_marcadas_sincronizadas", 0)),
+        "filas_procesadas_localmente": int(persistidas.get("filas_procesadas_localmente", 0)),
         "filas_rechazadas_calidad": int(persistidas.get("filas_rechazadas_calidad", 0)),
         "filas_mercado_desconocido": int(persistidas.get("filas_mercado_desconocido", 0)),
         "filas_fuera_ar": int(persistidas.get("filas_fuera_ar", 0)),
@@ -672,9 +672,9 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     rowids_procesados,
                 )
                 conn.commit()
-                _STATS_SB["filas_marcadas_sincronizadas"] += len(rowids_procesados)
+                _STATS_SB["filas_procesadas_localmente"] += len(rowids_procesados)
                 incrementar_metricas_corrida(
-                    "supabase", {"filas_marcadas_sincronizadas": len(rowids_procesados)}
+                    "supabase", {"filas_procesadas_localmente": len(rowids_procesados)}
                 )
             pendientes_restantes = int(cur.execute(
                 "SELECT COUNT(*) FROM productos WHERE COALESCE(sincronizado_supabase, 0) = 0"
@@ -700,7 +700,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                 f"repetidos_misma_tienda={repetidos_propios_en_lote} "
                 f"existentes_otras_tiendas_sin_cambio={existentes_otros_sin_cambio} "
                 f"rechazadas_calidad={rechazados_lote} mercado_unknown={filas_mercado_desconocido} "
-                f"fuera_ar={filas_fuera_ar} marcadas_sync={len(rowids_procesados)} "
+                f"fuera_ar={filas_fuera_ar} procesadas_localmente={len(rowids_procesados)} "
                 f"pendientes_restantes={pendientes_restantes}",
                 flush=True,
             )
@@ -926,7 +926,7 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
         f"filas_subidas={_STATS_SB['filas_subidas']} filas_actualizadas={_STATS_SB['filas_actualizadas']} "
         f"filas_repetidas_misma_tienda={_STATS_SB['filas_repetidas']} "
         f"existentes_otras_tiendas={_STATS_SB['filas_existentes_otros']} "
-        f"filas_marcadas_sync={_STATS_SB['filas_marcadas_sincronizadas']} "
+        f"filas_procesadas_localmente={_STATS_SB['filas_procesadas_localmente']} "
         f"lotes_remotos={_STATS_SB['lotes_enviados']}",
         flush=True,
     )
