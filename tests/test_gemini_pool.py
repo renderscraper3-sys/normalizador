@@ -198,11 +198,11 @@ class GeminiPoolResilienceTests(unittest.TestCase):
             with patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), patch.object(
                 gemini_pool, "_llamar_sync", side_effect=fake_call
             ):
-            with self.assertRaises(RuntimeError):
-                gemini_pool.consultar_gemini_con_pool(
-                    "prompt-budget", motivo="generacion_inicial"
-                )
-
+                with self.assertRaises(RuntimeError):
+                    gemini_pool.consultar_gemini_con_pool(
+                        "prompt-budget", motivo="generacion_inicial"
+                    )
+    
         self.assertEqual(len(calls), 4)
         self.assertEqual(calls[:3], [
             ("key-one", "model-a"),
