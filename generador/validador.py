@@ -179,12 +179,33 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
         )
 
     variables_deque: set[str] = set()
-    for nodo in ast.walk(tree):
+    asignaciones = list(ast.walk(tree))
+    for nodo in asignaciones:
         if isinstance(nodo, ast.Assign) and es_constructor_deque(nodo.value):
             for destino in nodo.targets:
                 variables_deque.update(_nombres_destino_ast(destino))
         elif isinstance(nodo, ast.AnnAssign) and es_constructor_deque(nodo.value):
             variables_deque.update(_nombres_destino_ast(nodo.target))
+
+    # Propagar alias simples (alias = cola) para no rechazar una cola válida
+    # cuando el scraper usa nombres distintos para encolar y consumir.
+    cambio = True
+    while cambio:
+        cambio = False
+        for nodo in asignaciones:
+            if isinstance(nodo, ast.Assign) and isinstance(nodo.value, ast.Name):
+                if nodo.value.id in variables_deque:
+                    for destino in nodo.targets:
+                        nuevos = _nombres_destino_ast(destino) - variables_deque
+                        if nuevos:
+                            variables_deque.update(nuevos)
+                            cambio = True
+            elif isinstance(nodo, ast.AnnAssign) and isinstance(nodo.value, ast.Name):
+                if nodo.value.id in variables_deque:
+                    nuevos = _nombres_destino_ast(nodo.target) - variables_deque
+                    if nuevos:
+                        variables_deque.update(nuevos)
+                        cambio = True
 
     variables_appendleft: set[str] = set()
     variables_append: set[str] = set()
@@ -215,8 +236,9 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
 
     if not (variables_appendleft & variables_append):
         return False, (
-            "NO_PRIORITY_QUEUE: se requiere collections.deque y llamadas ejecutables "
-            "appendleft() y append() sobre la misma cola."
+            "NO_PRIORITY_QUEUE: se requiere una collections.deque usada en el rastreo; "
+            "sembrar muestras con cola.appendleft(url_muestra), agregar descubrimientos "
+            "reales con cola.append(url_descubierta) y consumir esa misma cola con popleft()."
         )
 
     señales_paginacion = {
