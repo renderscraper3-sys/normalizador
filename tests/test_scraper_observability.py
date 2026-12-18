@@ -13,6 +13,7 @@ from core.scraper_telemetria import (
     evaluar_rendimiento_intento,
     reiniciar_historial_urls_para_corrida,
 )
+from core.semantic_quality import extraer_evidencia_semantica, validar_campos_contra_evidencia
 from supervisor.auditor_vivo import diagnosticar_terminales
 from supervisor.reparador import probar_extractor_con_evidencia
 
@@ -213,6 +214,51 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertFalse(primero["cuarentena_recomendada"])
             self.assertEqual(segundo["fallos_consecutivos"], 2)
             self.assertTrue(segundo["cuarentena_recomendada"])
+
+    def test_runner_queue_guard_caps_deduplicates_and_preserves_priority(self):
+        queue = scraper_runner._BoundedUniqueDeque(maxlen=3)
+        queue.append("https://store.example.com.ar/producto/1")
+        queue.append("https://store.example.com.ar/producto/1#fragment")
+        queue.append("https://store.example.com.ar/producto/2")
+        queue.append("https://store.example.com.ar/producto/3")
+        queue.append("https://store.example.com.ar/producto/4")
+        queue.appendleft("https://store.example.com.ar/muestra-prioritaria")
+        self.assertEqual(queue.maxlen, 3)
+        self.assertEqual(
+            list(queue),
+            [
+                "https://store.example.com.ar/muestra-prioritaria",
+                "https://store.example.com.ar/producto/1",
+                "https://store.example.com.ar/producto/2",
+            ],
+        )
+        resumen = queue.resumen_control()
+        self.assertEqual(resumen["duplicadas_bloqueadas"], 1)
+        self.assertEqual(resumen["descartadas_por_limite"], 2)
+
+    def test_prestashop_breadcrumb_and_product_microdata_provide_category_evidence(self):
+        html = """
+        <html><main>
+          <nav class="breadcrumb"><ol>
+            <li><a>Inicio</a></li>
+            <li><a>Dermocosmética</a></li>
+            <li><span>Rostro</span></li>
+          </ol></nav>
+          <div itemscope itemtype="https://schema.org/Product">
+            <meta itemprop="name" content="Crema facial de día">
+            <span itemprop="brand">Eucerin</span>
+            <meta itemprop="category" content="Dermocosmética > Rostro">
+          </div>
+        </main></html>
+        """
+        evidencia = extraer_evidencia_semantica(html)
+        producto = {
+            "marca": "Eucerin",
+            "cat1": "Dermocosmética",
+            "cat2": "Rostro",
+        }
+        self.assertIn("Dermocosmética", evidencia["product_breadcrumbs"])
+        self.assertEqual(validar_campos_contra_evidencia(producto, evidencia), [])
 
     def test_runner_captures_guardadas_from_scraper_progress_log(self):
         with tempfile.TemporaryDirectory() as tmp:
