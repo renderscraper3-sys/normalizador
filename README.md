@@ -281,6 +281,20 @@ Crear un archivo `.env` en la raíz con las variables necesarias (ver la siguien
 
 ## Configuración y secretos
 
+El entorno de pruebas apunta por defecto al proyecto nuevo `grehiohdpbtjdfdffxhg`. La credencial nunca se guarda en el repositorio.
+
+Variables requeridas:
+- `SUPABASE_URL=https://grehiohdpbtjdfdffxhg.supabase.co`
+- `SUPABASE_SERVICE_ROLE_KEY`: clave secreta del proyecto nuevo. No usar la clave de la base vieja ni publicarla en el frontend.
+- `GEMINI_API_KEY`: clave de Google AI Studio.
+- Opcionales: `GEMINI_API_KEY_2` ... `GEMINI_API_KEY_6`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_TEST_CHAT_ID`.
+
+En GitHub, cargar `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `GEMINI_API_KEY` en Settings → Secrets and variables → Actions. El workflow ya referencia esos nombres. Para ejecución local, definirlos en un archivo `.env` no versionado.
+
+La base nueva requiere la migración `sql/migracion_motor_semantico.sql`; la migración crea tablas de productos, observaciones, estado, scrapers, auditoría y memoria semántica de forma aditiva. Las tablas tienen RLS y el acceso de escritura queda reservado a `service_role`. La base vieja es solo referencia de lectura y no forma parte de la configuración del proyecto.
+
+
+
 La configuración se centraliza en `config.py`, que ejecuta `load_dotenv()`. Las variables de entorno tienen prioridad sobre los valores por defecto.
 
 ### Variables principales
