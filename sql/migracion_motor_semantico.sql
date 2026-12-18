@@ -74,7 +74,7 @@ BEGIN
       AND p.cat2 IS NOT DISTINCT FROM (x.expected_source->>'cat2')
       AND p.url IS NOT DISTINCT FROM (x.expected_source->>'url')
       AND p.tienda IS NOT DISTINCT FROM (x.expected_source->>'tienda')))
-    AND lower(btrim(COALESCE(x.norm_cat1,''))) NOT LIKE ANY
+    AND lower(btrim(COALESCE(x.norm_cat1,''))) NOT LIKE ALL
       (ARRAY['%temporada%','%verano%','%invierno%','%otoño%','%primavera%','%sale%','%oferta%','%black friday%']);
   GET DIAGNOSTICS v_count=ROW_COUNT; RETURN v_count;
 END; $$;
