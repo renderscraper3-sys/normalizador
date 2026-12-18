@@ -166,6 +166,26 @@ class MarketClassificationTests(unittest.TestCase):
 
 
 class TriageMarketTests(unittest.TestCase):
+    def test_saltados_are_history_and_can_be_retried_after_code_changes(self):
+        progreso = {
+            "scrapers_validados": [],
+            "completados": [],
+            "saltados": ["tienda.com.ar"],
+            "descartados_triaje": [],
+            "cola_ejecucion": [],
+            "scrapers_cuarentena": {},
+        }
+        tienda = {
+            "dominio": "tienda.com.ar",
+            "plataforma": "WooCommerce",
+            "urls_muestra": [{"url": "https://tienda.com.ar/producto/1"}],
+        }
+        with patch("generador.triaje.cargar_progreso", return_value=progreso), \\
+             patch("generador.triaje.guardar_progreso"), \\
+             patch("generador.triaje.cargar_mapa_mercados", return_value={"schema_version": 1, "dominios": {}}):
+            pendientes = triaje.obtener_pendientes_ordenadas([tienda], {})
+        self.assertEqual([item[2]["dominio"] for item in pendientes], ["tienda.com.ar"])
+
     def test_only_argentina_gets_positive_operational_score(self):
         memoria = {}
         with patch("generador.triaje.cargar_mapa_mercados", return_value={"schema_version": 1, "dominios": {}}):
