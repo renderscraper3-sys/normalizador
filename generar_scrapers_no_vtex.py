@@ -10,7 +10,10 @@ from typing import Any, Dict
 from bs4 import XMLParsedAsHTMLWarning
 
 from config import EXIT_CODE_INCIDENTE_SCRAPER, INCIDENTE_FILE, OUT_DIR
-from core.memoria_evolutiva import (cargar_progreso, guardar_progreso, respaldar_todos_los_estados_cloud, registrar_error_recurrente)
+from core.memoria_evolutiva import (
+    cargar_progreso, guardar_progreso, respaldar_todos_los_estados_cloud,
+    registrar_error_recurrente, registrar_fallo_generacion, limpiar_fallo_generacion,
+)
 from core.pipeline_continuation import escribir_estado_continuacion
 from core.procesos import gestionar_cola_slots, quitar_www, slug_dominio
 from core.supabase_sync import respaldar_scrapers_generados_cloud
@@ -127,12 +130,20 @@ def main() -> None:
             url_muestra, html_muestra, radiografia = extraer_radiografia_pagina(tienda)
         except Exception as e_rad:
             err_txt = str(e_rad)
-            if "Timeout" in err_txt or "timed out" in err_txt:
-                print(f"  [OMITIDA TEMPORAL] Timeout descargando muestra ({err_txt[:120]})", flush=True)
-            else:
-                print(f"  [DESCARTADA TRIAJE] Error descargando muestra ({err_txt[:160]})", flush=True)
-                progreso["descartados_triaje"].append(dom)
-                guardar_progreso(progreso, sync_nube=True)
+            print(f"  [RADIografía FALLIDA] Se conserva para reintento: {err_txt[:160]}", flush=True)
+            registrar_error_recurrente(
+                plat, dom, f"Fallo de radiografía: {err_txt}",
+                prevencion="Reintentar descarga con evidencia renovada; distinguir bloqueo temporal de estructura no disponible.",
+            )
+            registro_fallo = registrar_fallo_generacion(
+                progreso, dom, plat, f"Radiografía fallida: {err_txt}", max_intentos=3,
+            )
+            guardar_progreso(progreso, sync_nube=True)
+            print(
+                f"  [GENERACIÓN DIFERIDA] {dom} | {registro_fallo['estado']} "
+                f"| intento {registro_fallo['intentos']}/3 | {err_txt[:180]}",
+                flush=True,
+            )
             continue
 
         sm_info = radiografia.get("sitemap_info", {})
@@ -217,18 +228,37 @@ def main() -> None:
                 print(f"     [FALLÓ {intento}/{MAX_INTENTOS_INTERNOS}] [{error_key}] {msg}", flush=True)
 
         if not ok:
-            # La ruta de re-test del Guardián no pasa por el bucle de intentos normal.
-            if retest_parche:
-                error_key = registrar_error_recurrente(
-                    plat, dom, msg,
-                    prevencion=f"No repetir el último parche sin nueva evidencia; revisar radiografía y validar EAN {radiografia.get('ean_esperado_muestra_1')}.",
-                )
-                registrar_fallo_sensor(plat, error_key, msg)
-                print(f"  [MEMORIA] Error persistido: {error_key} para {plat}.", flush=True)
-            print(f"  [ESCALANDO AL GUARDIÁN] {msg}", flush=True)
-            registrar_incidente_y_salir(dom, ruta_scraper, url_muestra, msg, radiografia, logs_run)
+            # No bloquear las otras tiendas por un único scraper fallido. El error queda
+            # persistido y se reintenta en un workflow posterior con memoria actualizada.
+            error_key = registrar_error_recurrente(
+                plat, dom, msg,
+                prevencion=f"Usar evidencia de múltiples fichas y huella de infraestructura; no repetir selectores sin prueba. EAN={radiografia.get('ean_esperado_muestra_1')}.",
+            )
+            registrar_fallo_sensor(plat, error_key, msg)
+            registro_fallo = registrar_fallo_generacion(
+                progreso, dom, plat, msg,
+                huella_infraestructura=radiografia.get("huella_infraestructura"),
+                max_intentos=3,
+            )
+            guardar_progreso(progreso, sync_nube=True)
+            print(
+                f"  [GENERACIÓN DIFERIDA] {dom} | {registro_fallo['estado']} "
+                f"| intento {registro_fallo['intentos']}/3 | {error_key} | {msg[:260]}",
+                flush=True,
+            )
+            reporte.append({
+                "dominio": dom, "plataforma": plat, "estado": registro_fallo["estado"],
+                "intentos": registro_fallo["intentos"], "error": msg[:900],
+                "huella_infraestructura": (radiografia.get("huella_infraestructura") or {}).get("id", ""),
+            })
+            guardar_reporte(reporte)
+            continue
 
-        evolucionar_tras_exito(dom, plat, estrategia_actual, ruta_scraper, duracion_ok, intentos_usados, retest_parche)
+        limpiar_fallo_generacion(progreso, dom)
+        evolucionar_tras_exito(
+            dom, plat, estrategia_actual, ruta_scraper, duracion_ok,
+            intentos_usados, retest_parche, radiografia=radiografia,
+        )
         info_ejec = promover_y_lanzar_scraper(dom, slug)
         respaldar_scrapers_generados_cloud()
         print(f"  -> [EJECUCIÓN] {info_ejec}", flush=True)
@@ -258,7 +288,17 @@ def main() -> None:
         if idx < len(pendientes):
             time.sleep(PAUSA_ENTRE_TIENDAS)
 
-    print("\nTodas las tiendas convenientes fueron procesadas.", flush=True)
+    fallos_pendientes = len(progreso.get("generacion_fallida", {}) or {})
+    if fallos_pendientes:
+        _registrar_pendientes_generacion(
+            progreso, fallos_pendientes,
+            "Tiendas con generación diferida; continuar en próximo workflow",
+        )
+    print(
+        "\nTodas las tiendas convenientes fueron procesadas. "
+        f"Fallos diferidos={fallos_pendientes}; no bloquearon el lote.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

@@ -6,12 +6,17 @@ import unittest
 import sqlite3
 from unittest.mock import patch
 
-from core.memoria_evolutiva import _fusionar_memorias, clasificar_error_scraping, registrar_error_recurrente
+from core.memoria_evolutiva import (
+    _fusionar_memorias, clasificar_error_scraping, registrar_error_recurrente,
+    registrar_fallo_generacion, limpiar_fallo_generacion,
+)
 from core import memoria_evolutiva
 from generador import radiografia
-from generador.sintetizador import REGLAS_SCRAPER_PROMPT
+from generador.sintetizador import REGLAS_SCRAPER_PROMPT, construir_contexto_memoria_compacto
 from generador.triaje import normalizar_tiendas_entrada
-from generador.validador import auditar_db_prueba, validar_ean_gs1, verificar_soporte_paginacion
+from generador.validador import (
+    auditar_db_prueba, eliminar_archivo_seguro, validar_ean_gs1, verificar_soporte_paginacion,
+)
 
 
 class EvolutionLearningTests(unittest.TestCase):
@@ -46,6 +51,61 @@ class EvolutionLearningTests(unittest.TestCase):
         domains = {p["dominio_origen"] for p in merged["plataformas"]["Shopify"]["patrones"]}
         self.assertEqual(domains, {"a.example", "b.example"})
         self.assertEqual(merged["version"], 3)
+
+    def test_infrastructure_fingerprint_is_stable_across_sample_order(self):
+        html_a = """<html><head><meta property="og:type" content="product">
+        <script type="application/ld+json">{"@type":"Product"}</script>
+        <link href="/wp-content/themes/shop/style.css"></head>
+        <body><div class="product-detail"><span itemprop="brand">Marca A</span></div></body></html>"""
+        html_b = """<html><head><meta property="og:type" content="product">
+        <script type="application/ld+json">{"@type":"Product"}</script>
+        <link href="/wp-content/themes/shop/style.css"></head>
+        <body><div class="product-detail"><span itemprop="brand">Marca B</span></div></body></html>"""
+        firma_1 = radiografia._construir_huella_infraestructura([
+            ("https://a.example/p1", html_a), ("https://a.example/p2", html_b)
+        ])
+        firma_2 = radiografia._construir_huella_infraestructura([
+            ("https://b.example/p2", html_b), ("https://b.example/p1", html_a)
+        ])
+        self.assertTrue(firma_1["id"])
+        self.assertEqual(firma_1["id"], firma_2["id"])
+        self.assertIn("asset:wp-content", firma_1["senales"])
+
+    def test_infrastructure_patterns_merge_across_platforms(self):
+        merged = _fusionar_memorias(
+            {"infraestructuras": {"abc": {"exitos": 1, "senales": ["itemprop:brand"], "patrones": []}}},
+            {"infraestructuras": {"abc": {"exitos": 2, "senales": ["asset:shopify"], "patrones": [
+                {"dominio_origen": "shop.example", "estrategia": "JSON-LD", "score": 120, "plataforma_origen": "Shopify"}
+            ]}}},
+        )
+        bucket = merged["infraestructuras"]["abc"]
+        self.assertEqual(bucket["exitos"], 2)
+        self.assertEqual(set(bucket["senales"]), {"itemprop:brand", "asset:shopify"})
+        self.assertEqual(bucket["patrones"][0]["plataforma_origen"], "Shopify")
+
+    def test_generation_failures_are_deferred_then_quarantined_without_blocking_batch(self):
+        progreso = {"generacion_fallida": {}, "scrapers_cuarentena": {}, "cola_ejecucion": ["a.example", "b.example"]}
+        first = registrar_fallo_generacion(progreso, "www.a.example", "Shopify", "timeout")
+        second = registrar_fallo_generacion(progreso, "a.example", "Shopify", "no products")
+        self.assertEqual(first["estado"], "DIFERIDA")
+        self.assertEqual(second["intentos"], 2)
+        self.assertIn("a.example", progreso["generacion_fallida"])
+        third = registrar_fallo_generacion(progreso, "a.example", "Shopify", "again")
+        self.assertEqual(third["estado"], "CUARENTENA")
+        self.assertNotIn("a.example", progreso["generacion_fallida"])
+        self.assertNotIn("a.example", progreso["cola_ejecucion"])
+        self.assertIn("a.example", progreso["scrapers_cuarentena"])
+        limpiar_fallo_generacion(progreso, "b.example")
+
+    def test_validation_cleanup_removes_sqlite_wal_sidecars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "test_store.db")
+            paths = [db, db + "-wal", db + "-shm", db + "-journal"]
+            for path in paths:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("test")
+            eliminar_archivo_seguro(db)
+            self.assertTrue(all(not os.path.exists(path) for path in paths))
 
     def test_repeated_failure_taxonomy(self):
         self.assertEqual(

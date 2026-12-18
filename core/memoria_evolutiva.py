@@ -20,6 +20,7 @@ DEFAULT_MEMORIA: Dict[str, Any] = {
     "version": 3,
     "total_exitos": 0,
     "plataformas": {},
+    "infraestructuras": {},
     "patrones_globales": [],
     "anti_patrones": {},
     "reglas_evolutivas_globales": [],
@@ -130,6 +131,26 @@ def _fusionar_memorias(local_mem: Dict[str, Any], remoto_mem: Dict[str, Any]) ->
                 mapa[clave] = copy.deepcopy(patron)
         local["patrones"] = sorted(
             mapa.values(), key=lambda p: float(p.get("score", 0) or 0), reverse=True
+        )[:8]
+
+    # Memoria por infraestructura para transferir soluciones entre plataformas.
+    infra_local = fusion.setdefault("infraestructuras", {})
+    for huella, remoto in (remoto_mem.get("infraestructuras") or {}).items():
+        if not isinstance(remoto, dict):
+            continue
+        local = infra_local.setdefault(huella, {"exitos": 0, "senales": [], "patrones": []})
+        local["exitos"] = max(int(local.get("exitos", 0)), int(remoto.get("exitos", 0)))
+        local["senales"] = sorted(set(local.get("senales", []) or []) | set(remoto.get("senales", []) or []))[:40]
+        mapa_infra = {}
+        for patron in (local.get("patrones") or []) + (remoto.get("patrones") or []):
+            if not isinstance(patron, dict):
+                continue
+            clave = (str(patron.get("dominio_origen", "")), str(patron.get("estrategia", "")))
+            previo = mapa_infra.get(clave)
+            if previo is None or float(patron.get("score", 0) or 0) > float(previo.get("score", 0) or 0):
+                mapa_infra[clave] = copy.deepcopy(patron)
+        local["patrones"] = sorted(
+            mapa_infra.values(), key=lambda p: float(p.get("score", 0) or 0), reverse=True
         )[:8]
 
     errores = fusion.setdefault("errores_recurrentes", [])
@@ -251,6 +272,56 @@ def registrar_error_recurrente(
         _escribir_json_atomico(MEMORIA_PATRONES_FILE, data)
     guardar_estado_cloud("memoria_patrones", data)
     return clave
+
+def registrar_fallo_generacion(
+    progreso: Dict[str, Any],
+    dominio: str,
+    plataforma: str,
+    detalle: str,
+    huella_infraestructura: Optional[Dict[str, Any]] = None,
+    max_intentos: int = 3,
+) -> Dict[str, Any]:
+    """Difiere fallos por dominio; una tienda no interrumpe el lote completo."""
+    host = str(dominio or "").strip().lower().removeprefix("www.")
+    if not host:
+        raise ValueError("Se requiere dominio para registrar un fallo de generación.")
+    fallos = progreso.setdefault("generacion_fallida", {})
+    previo = fallos.get(host, {}) if isinstance(fallos.get(host), dict) else {}
+    intentos = int(previo.get("intentos", 0)) + 1
+    registro = {
+        "dominio": host,
+        "plataforma": str(plataforma or "GENERAL"),
+        "intentos": intentos,
+        "ultimo_error": str(detalle or "")[:1200],
+        "huella_infraestructura": str((huella_infraestructura or {}).get("id") or ""),
+        "ultima_falla": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    if intentos >= max(1, int(max_intentos)):
+        progreso.setdefault("scrapers_cuarentena", {})[host] = {
+            "motivo": "Generación fallida en varios workflows; requiere nueva evidencia o revisión.",
+            "intentos_generacion": intentos,
+            "ultimo_error": registro["ultimo_error"],
+            "huella_infraestructura": registro["huella_infraestructura"],
+            "ultima_falla": registro["ultima_falla"],
+        }
+        fallos.pop(host, None)
+        progreso["cola_ejecucion"] = [
+            d for d in progreso.get("cola_ejecucion", [])
+            if str(d or "").strip().lower().removeprefix("www.") != host
+        ]
+        estado = "CUARENTENA"
+    else:
+        fallos[host] = registro
+        estado = "DIFERIDA"
+    return {"estado": estado, "intentos": intentos, "dominio": host}
+
+
+def limpiar_fallo_generacion(progreso: Dict[str, Any], dominio: str) -> None:
+    host = str(dominio or "").strip().lower().removeprefix("www.")
+    fallos = progreso.get("generacion_fallida", {})
+    if isinstance(fallos, dict):
+        fallos.pop(host, None)
+
 
 def _fusionar_sensores(local: Dict[str, Any], remoto: Dict[str, Any]) -> Dict[str, Any]:
     combinado = copy.deepcopy(local or {})

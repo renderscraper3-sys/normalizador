@@ -8,6 +8,7 @@ import os
 import re
 import runpy
 import signal
+import sqlite3
 import sys
 import time
 import traceback
@@ -38,7 +39,6 @@ CONTADORES = {
     "snapshots": 0,
     "product_candidates": 0,
 }
-_MAX_EVENTOS = 5000
 _MAX_SNAPSHOTS = 8
 _MAX_HTML_CHARS = 180000
 _LOCK = None
@@ -46,11 +46,18 @@ _RUTA_EVENTOS: Path | None = None
 _DIR: Path | None = None
 _ORIGINAL_REQUEST = None
 _DEQUE_ORIGINAL = collections.deque
+_SQLITE_CONNECT_ORIGINAL = sqlite3.connect
 _COLAS_ACOTADAS = []
+_HOST_SCRAPER = str(os.environ.get("SCRAPER_DOMAIN", "") or "").strip().lower().removeprefix("www.")
 try:
-    _MAX_COLA_URLS = max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "3000")))
+    _MAX_COLA_URLS = min(3000, max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "3000"))))
 except (TypeError, ValueError):
     _MAX_COLA_URLS = 3000
+_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS * 10))
+try:
+    _MAX_EVENTOS = max(100, min(5000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
+except (TypeError, ValueError):
+    _MAX_EVENTOS = 5000
 
 
 def _ahora() -> str:
@@ -268,9 +275,39 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._claves_vistas = set()
         self._duplicadas = 0
         self._descartadas = 0
+        self._externas_bloqueadas = 0
+        self._limite_unicas = _MAX_URLS_UNICAS_COLA
         super().__init__(maxlen=self._limite_scraper)
         _COLAS_ACOTADAS.append(self)
         self.extend(iterable)
+
+    @staticmethod
+    def _es_host_permitido(item):
+        candidato = item[0] if isinstance(item, (tuple, list)) and item else item
+        if not isinstance(candidato, str):
+            return True
+        try:
+            partes = urlsplit(candidato.strip())
+            host = (partes.hostname or "").lower().removeprefix("www.")
+        except ValueError:
+            return True
+        if not partes.scheme or not host or not _HOST_SCRAPER:
+            return True
+        return host == _HOST_SCRAPER or host.endswith("." + _HOST_SCRAPER)
+
+    def _puede_encolar(self, item):
+        if not self._es_host_permitido(item):
+            self._externas_bloqueadas += 1
+            self._descartadas += 1
+            return False
+        clave = self._clave(item)
+        if clave in self._claves_vistas:
+            self._duplicadas += 1
+            return False
+        if len(self._claves_vistas) >= self._limite_unicas:
+            self._descartadas += 1
+            return False
+        return True
 
     @staticmethod
     def _clave(item):
@@ -287,27 +324,22 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         return repr(item)
 
     def append(self, item):
-        clave = self._clave(item)
-        if clave in self._claves_vistas:
-            self._duplicadas += 1
+        if not self._puede_encolar(item):
             return
         if len(self) >= self._limite_scraper:
             self._descartadas += 1
             return
-        self._claves_vistas.add(clave)
+        self._claves_vistas.add(self._clave(item))
         super().append(item)
 
     def appendleft(self, item):
-        clave = self._clave(item)
-        if clave in self._claves_vistas:
-            self._duplicadas += 1
+        if not self._puede_encolar(item):
             return
         if len(self) >= self._limite_scraper:
-            # appendleft representa prioridad alta: se desplaza el último elemento,
-            # nunca la URL prioritaria recién sembrada.
+            # appendleft representa prioridad alta: se desplaza el último elemento.
             super().pop()
             self._descartadas += 1
-        self._claves_vistas.add(clave)
+        self._claves_vistas.add(self._clave(item))
         super().appendleft(item)
 
     def extend(self, iterable):
@@ -331,7 +363,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             "pendientes": len(self),
             "limite": self._limite_scraper,
             "urls_unicas_vistas": len(self._claves_vistas),
+            "limite_urls_unicas": self._limite_unicas,
             "duplicadas_bloqueadas": self._duplicadas,
+            "externas_bloqueadas": self._externas_bloqueadas,
             "descartadas_por_limite": self._descartadas,
         }
 
@@ -340,11 +374,26 @@ def _resumen_control_colas():
     resumenes = [cola.resumen_control() for cola in _COLAS_ACOTADAS]
     return {
         "limite_por_cola": _MAX_COLA_URLS,
+        "limite_urls_unicas_por_cola": _MAX_URLS_UNICAS_COLA,
         "colas_creadas": len(resumenes),
         "pendientes_totales": sum(x["pendientes"] for x in resumenes),
         "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in resumenes),
         "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in resumenes),
+        "externas_bloqueadas": sum(x["externas_bloqueadas"] for x in resumenes),
     }
+
+
+def _conectar_sqlite_seguro(*args, **kwargs):
+    """Endurece conexiones de scrapers generados contra contención de escritura."""
+    conn = _SQLITE_CONNECT_ORIGINAL(*args, **kwargs)
+    try:
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.Error:
+        # Algunos drivers/FS pueden no soportar WAL; no impedir la extracción.
+        pass
+    return conn
 
 
 class _CapturadorProgreso:
@@ -448,12 +497,14 @@ def main() -> int:
         # solo durante su ejecución para imponer un límite real y deduplicación,
         # sin depender de que Gemini obedezca el prompt.
         _COLAS_ACOTADAS.clear()
-        import bs4  # precarga dependencias antes del parche temporal de collections
+        import bs4  # precarga dependencias antes de los parches temporales
         collections.deque = _BoundedUniqueDeque
+        sqlite3.connect = _conectar_sqlite_seguro
         try:
             runpy.run_path(script, run_name="__main__")
         finally:
             collections.deque = _DEQUE_ORIGINAL
+            sqlite3.connect = _SQLITE_CONNECT_ORIGINAL
     except SystemExit as exc:
         valor = exc.code
         exit_code = int(valor) if isinstance(valor, int) else (0 if valor is None else 1)
@@ -471,6 +522,7 @@ def main() -> int:
         sys.stdout.flush()
         sys.stdout = stdout_original
         collections.deque = _DEQUE_ORIGINAL
+        sqlite3.connect = _SQLITE_CONNECT_ORIGINAL
         _finalizar(exit_code, status, error)
 
     return exit_code

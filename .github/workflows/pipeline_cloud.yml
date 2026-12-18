@@ -115,6 +115,9 @@ jobs:
             scrapers_generados/telemetria_scrapers/**/*.json
             scrapers_generados/telemetria_scrapers/**/*.jsonl
             scrapers_generados/telemetria_scrapers/**/*.html
+            scrapers_generados/telemetria_validacion/**/*.json
+            scrapers_generados/telemetria_validacion/**/*.jsonl
+            scrapers_generados/telemetria_validacion/**/*.html
             progreso_scrapers.json
             estado_auditoria_viva.json
             pipeline_continuation.json
