@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from typing import Any, Dict, Iterable, List
+
+from bs4 import BeautifulSoup
+
+
+_TEMPORADA = re.compile(
+    r"\b(?:temporada|verano|invierno|otono|primavera|coleccion|colección|"
+    r"sale|oferta|ofertas|promocion|promoción|black\s*friday|cyber\s*monday|"
+    r"liquidacion|liquidación|novedades|destacados|outlet)\b",
+    re.IGNORECASE,
+)
+_NAVEGACION = {
+    "inicio", "home", "shop", "tienda", "catalogo", "catálogo", "productos",
+    "marcas", "brands", "ofertas", "novedades", "ver todo", "todos",
+}
+
+
+def normalizar_semantica(valor: Any) -> str:
+    texto = unicodedata.normalize("NFKD", str(valor or ""))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", texto.lower()).strip()
+
+
+def validar_categoria_comercial(valor: Any) -> List[str]:
+    texto = str(valor or "").strip()
+    clave = normalizar_semantica(texto)
+    motivos: List[str] = []
+    if not clave:
+        return ["CATEGORIA_VACIA"]
+    if clave in _NAVEGACION:
+        motivos.append("CATEGORIA_NAVEGACION")
+    if _TEMPORADA.search(clave):
+        motivos.append("CATEGORIA_TEMPORAL_O_PROMOCIONAL")
+    if re.search(r"\b(?:filtros?|ordenar por|mas vendidos|más vendidos|best sellers?)\b", clave):
+        motivos.append("CATEGORIA_FILTRO_O_ORDEN")
+    return motivos
+
+
+def _tipo_producto(item: Dict[str, Any]) -> bool:
+    tipo = item.get("@type", [])
+    tipos = tipo if isinstance(tipo, list) else [tipo]
+    return any(str(x).lower().rsplit("/", 1)[-1] == "product" for x in tipos)
+
+
+def _recorrer_json(valor: Any) -> Iterable[Dict[str, Any]]:
+    if isinstance(valor, dict):
+        yield valor
+        for child in valor.values():
+            yield from _recorrer_json(child)
+    elif isinstance(valor, list):
+        for child in valor:
+            yield from _recorrer_json(child)
+
+
+def _nombre_marca(valor: Any) -> str:
+    if isinstance(valor, dict):
+        return str(valor.get("name") or valor.get("legalName") or "").strip()
+    if isinstance(valor, list):
+        return ", ".join(filter(None, (_nombre_marca(x) for x in valor)))
+    return str(valor or "").strip()
+
+
+def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
+    """Extrae señales de la ficha de producto; deliberadamente no usa menús globales."""
+    soup = BeautifulSoup(str(html or ""), "html.parser")
+    productos: List[Dict[str, Any]] = []
+    for tag in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
+        raw = tag.string or tag.get_text(" ", strip=True)
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        for item in _recorrer_json(data):
+            if _tipo_producto(item):
+                brand = _nombre_marca(item.get("brand") or item.get("manufacturer"))
+                category = item.get("category")
+                if isinstance(category, list):
+                    category = " > ".join(str(x) for x in category if x)
+                productos.append({
+                    "name": str(item.get("name") or "")[:180],
+                    "brand": brand[:100],
+                    "category": str(category or "")[:180],
+                    "gtin": str(item.get("gtin13") or item.get("gtin") or item.get("gtin14") or "")[:20],
+                })
+
+    meta_brand: List[str] = []
+    for tag in soup.find_all("meta"):
+        key = " ".join(str(tag.get(k) or "") for k in ("itemprop", "property", "name")).lower()
+        content = str(tag.get("content") or "").strip()
+        if content and any(x in key for x in ("brand", "manufacturer", "marca")):
+            meta_brand.append(content[:100])
+
+    spec_brands: List[str] = []
+    for scope in soup.select("main, [role='main'], #product, .product, .product-detail, .product-view")[:8]:
+        for row in scope.select("tr, li, .attribute, .product-attribute, dl > div")[:80]:
+            label = " ".join((row.select_one("th, dt, .label, strong") or row).stripped_strings)
+            value_node = row.select_one("td, dd, .value")
+            value = " ".join(value_node.stripped_strings) if value_node else ""
+            if re.search(r"\b(marca|brand|fabricante|manufacturer)\b", label, re.I) and value:
+                spec_brands.append(value[:100])
+
+    breadcrumbs: List[str] = []
+    selectors = (
+        "ol.breadcrumb", "ul.breadcrumb", ".breadcrumbs[aria-label]",
+        "[aria-label*='breadcrumb' i]", "[itemtype*='BreadcrumbList']",
+    )
+    for selector in selectors:
+        for container in soup.select(selector)[:4]:
+            for node in container.select("a, span, li, [itemprop='name']")[:20]:
+                value = " ".join(node.stripped_strings).strip()
+                if value and len(value) <= 100 and value not in breadcrumbs:
+                    breadcrumbs.append(value)
+
+    product_names = [x["name"] for x in productos if x["name"]]
+    h1 = soup.find("h1")
+    return {
+        "jsonld_products": productos[:5],
+        "meta_brand": list(dict.fromkeys(meta_brand))[:8],
+        "specification_brand": list(dict.fromkeys(spec_brands))[:8],
+        "product_breadcrumbs": breadcrumbs[:16],
+        "h1": " ".join(h1.stripped_strings)[:180] if h1 else "",
+        "jsonld_product_names": product_names[:5],
+    }
