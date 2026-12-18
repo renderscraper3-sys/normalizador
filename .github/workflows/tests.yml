@@ -25,6 +25,6 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compilar módulos del pipeline
         run: |
-          python -m compileall -q core generador supervisor tests supervisor_guardian.py generar_scrapers_no_vtex.py extractor_base.py
+          python -m compileall -q config.py core generador supervisor tests supervisor_guardian.py generar_scrapers_no_vtex.py extractor_base.py
       - name: Ejecutar pruebas unitarias
         run: python -m unittest discover -s tests -v

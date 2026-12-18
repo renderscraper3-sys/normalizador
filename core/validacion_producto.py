@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Literal, Tuple
 from pydantic import BaseModel, Field
 
 from core.mercados import normalizar_dominio
+from core.semantic_quality import validar_categoria_comercial
 
 
 MARCAS_INVALIDAS = {
@@ -220,6 +221,10 @@ def validar_producto_ingesta(producto: Dict[str, Any]) -> Tuple[bool, List[str]]
         if _contiene_instrucciones_incrustadas(valor):
             motivos.append(f"{campo}_CONTIENE_INSTRUCCIONES_AJENAS")
 
+    for campo, valor in (("CAT1", cat1), ("CAT2", cat2)):
+        if valor:
+            motivos.extend(f"{campo}_{m}" for m in validar_categoria_comercial(valor))
+
     _validar_precio_campo(producto.get("precio"), motivos)
     motivos = list(dict.fromkeys(motivos))
     return not motivos, motivos
@@ -269,6 +274,7 @@ def validar_producto_catalogo(
         clave = _clave(valor)
         if clave in {_clave(x) for x in CATEGORIAS_INVALIDAS}:
             motivos.append(f"{campo}_NAVEGACION_O_PLACEHOLDER")
+        motivos.extend(f"{campo}_{m}" for m in validar_categoria_comercial(valor))
         if len(valor) > 100 or _PATRON_URL.search(valor) or _PATRON_HTML.search(valor):
             motivos.append(f"{campo}_FORMATO_INVALIDO")
         if _PATRON_EAN.search(valor):

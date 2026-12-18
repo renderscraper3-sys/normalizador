@@ -146,6 +146,9 @@ class GeminiSemanticAuditTests(unittest.TestCase):
             ]
         }
         with patch(
+            "generador.validador._obtener_evidencia_semantica_url",
+            return_value={"jsonld_products":[{"brand":"Marca Comercial","category":"Almacén > Galletitas"}],"product_breadcrumbs":["Almacén","Galletitas"]},
+        ), patch(
             "generador.validador.consultar_gemini_con_pool",
             return_value=(json.dumps(response), "gemini-test"),
         ):
@@ -161,6 +164,9 @@ class GeminiSemanticAuditTests(unittest.TestCase):
             ]
         }
         with patch(
+            "generador.validador._obtener_evidencia_semantica_url",
+            return_value={"jsonld_products":[{"brand":"Marca Comercial","category":"Almacén > Galletitas"}],"product_breadcrumbs":["Almacén","Galletitas"]},
+        ), patch(
             "generador.validador.consultar_gemini_con_pool",
             return_value=(json.dumps(response), "gemini-test"),
         ):
@@ -204,6 +210,9 @@ class StoreOriginContextTests(unittest.TestCase):
             ]
         }
         with patch(
+            "generador.validador._obtener_evidencia_semantica_url",
+            return_value={"jsonld_products":[{"brand":"Kurecolor","category":"ARTISTICA > LAPICES Y MARCADORES ARTISTICOS"}],"product_breadcrumbs":["ARTISTICA","LAPICES Y MARCADORES ARTISTICOS"]},
+        ), patch(
             "generador.validador.consultar_gemini_con_pool",
             return_value=(json.dumps(response), "gemini-test"),
         ) as llamada:
@@ -214,7 +223,7 @@ class StoreOriginContextTests(unittest.TestCase):
         self.assertTrue(ok, mensaje)
         prompt = llamada.call_args.args[0]
         self.assertIn(
-            "DOMINIO DE LA TIENDA: https://tienda.example.com.ar/producto",
+            "DOMINIO DE ORIGEN: https://tienda.example.com.ar/producto",
             prompt,
         )
 
