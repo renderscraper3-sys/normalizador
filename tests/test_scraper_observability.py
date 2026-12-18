@@ -250,12 +250,11 @@ class ScraperObservabilityTests(unittest.TestCase):
 
 
     def test_local_urllib_parse_import_is_moved_to_module_scope(self):
-        source = "\\n".join([
-            "def build_query(url):",
-            "    query = urlencode({'url': url})",
-            "    from urllib.parse import urlencode",
-            "    return query",
-        ])
+        source = """def build_query(url):
+    query = urlencode({'url': url})
+    from urllib.parse import urlencode
+    return query
+"""
         normalized = normalizar_imports_urllib_locales(source)
         self.assertIn("from urllib.parse import urlencode", normalized)
         self.assertNotIn("    from urllib.parse import urlencode", normalized)
@@ -264,15 +263,19 @@ class ScraperObservabilityTests(unittest.TestCase):
         self.assertEqual(namespace["build_query"]("https://example.com"), "url=https%3A%2F%2Fexample.com")
 
     def test_non_ascii_python_identifiers_are_rejected(self):
-        source = "def extraer_producto():\\n    categoría = 1\\n    return categoría"
+        source = """def extraer_producto():
+    categoría = 1
+    return categoría
+"""
         with self.assertRaisesRegex(ValueError, "no ASCII"):
             validar_identificadores_python_ascii(source)
 
     def test_scraper_backup_metadata_is_inferred_from_filename_and_code(self):
         metadata = supabase_sync._inferir_metadatos_scraper(
             "scraper_store_example_com_ar.py",
-            "requests.get('https://store.example.com.ar/producto/1')\\n"
-            "# wp-content/plugins/woocommerce\\n",
+            """requests.get('https://store.example.com.ar/producto/1')
+# wp-content/plugins/woocommerce
+""",
         )
         self.assertEqual(metadata["dominio"], "store.example.com.ar")
         self.assertEqual(metadata["plataforma"], "WooCommerce")
