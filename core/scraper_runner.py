@@ -52,10 +52,13 @@ _SQLITE_CONNECT_ORIGINAL = sqlite3.connect
 _COLAS_ACOTADAS = []
 _HOST_SCRAPER = str(os.environ.get("SCRAPER_DOMAIN", "") or "").strip().lower().removeprefix("www.")
 try:
-    _MAX_COLA_URLS = min(3000, max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "3000"))))
+    # Los sitemaps de farmacias pueden contener más de 10.000 fichas reales.
+    # El límite sigue siendo finito, pero ya no descarta el grueso del catálogo
+    # por el tope anterior de 3.000 URLs.
+    _MAX_COLA_URLS = min(20000, max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "20000"))))
 except (TypeError, ValueError):
-    _MAX_COLA_URLS = 3000
-_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS * 10))
+    _MAX_COLA_URLS = 20000
+_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS))
 try:
     _MAX_EVENTOS = max(100, min(20000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
 except (TypeError, ValueError):
