@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core import memoria_evolutiva, procesos, scraper_runner
+from core import memoria_evolutiva, procesos, scraper_runner, supabase_sync
+from generador.sintetizador import REGLAS_SCRAPER_PROMPT
 from core.scraper_telemetria import (
     cargar_evidencias_html,
     evaluar_rendimiento_intento,
@@ -214,6 +215,38 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertFalse(primero["cuarentena_recomendada"])
             self.assertEqual(segundo["fallos_consecutivos"], 2)
             self.assertTrue(segundo["cuarentena_recomendada"])
+
+    def test_incremental_sync_includes_active_scraper_database_without_rotating_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = os.path.join(tmp, "datos_active_store.db")
+            sqlite3.connect(db_path).close()
+            llamadas = []
+
+            def registrar_sync(path, **kwargs):
+                llamadas.append((path, kwargs))
+                return 3
+
+            with patch.object(supabase_sync, "OUT_DIR", tmp), \\
+                 patch("core.procesos.construir_mapa_slug_a_dominio", return_value={
+                     "active_store": "active.example.com.ar"
+                 }), \\
+                 patch("core.procesos.obtener_scrapers_activos", return_value={
+                     "active.example.com.ar": 12345
+                 }), \\
+                 patch.object(supabase_sync, "sincronizar_db_sqlite_a_supabase", side_effect=registrar_sync), \\
+                 patch.object(supabase_sync, "exportar_observaciones_mercado_pendientes", return_value=""):
+                total = supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True)
+
+            self.assertEqual(total, 3)
+            self.assertEqual(len(llamadas), 1)
+            self.assertEqual(llamadas[0][0], db_path)
+            self.assertFalse(llamadas[0][1]["permitir_rotacion"])
+
+    def test_scraper_generation_requires_incremental_sqlite_commits(self):
+        self.assertIn("PRAGMA journal_mode=WAL", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("timeout=30.0", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("como máximo cada 10 productos", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("solo aumenta después de un commit exitoso", REGLAS_SCRAPER_PROMPT)
 
     def test_runner_enforces_queue_guard_inside_generated_scraper_process(self):
         with tempfile.TemporaryDirectory() as tmp:
