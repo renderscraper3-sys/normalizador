@@ -12,6 +12,7 @@ from google.genai import errors, types
 
 from config import MODELOS_OPERATIVOS, OUT_DIR, TIMEOUT_GEMINI_SEG
 from core.metricas_corrida import incrementar_metricas_corrida, obtener_metricas_corrida
+from core.gemini_usage import registrar_429, registrar_exito, registrar_intento
 
 _LOCK_POOL = threading.RLock()
 _COOLDOWNS: Dict[str, float] = {}
@@ -219,7 +220,7 @@ def _extraer_retry_delay_segundos(mensaje: str, defecto: int = 60) -> int:
     return max(1, int(defecto))
 
 
-def _registrar_uso(resp: Any) -> None:
+def _registrar_uso(resp: Any, proyecto: str, modelo: str) -> None:
     meta = getattr(resp, "usage_metadata", None)
     tokens_in = int(getattr(meta, "prompt_token_count", 0) or 0) if meta else 0
     tokens_out = int(getattr(meta, "candidates_token_count", 0) or 0) if meta else 0
@@ -231,9 +232,10 @@ def _registrar_uso(resp: Any) -> None:
         "gemini",
         {"llamadas": 1, "tokens_in": tokens_in, "tokens_out": tokens_out},
     )
+    registrar_exito(proyecto, modelo, tokens_in, tokens_out)
 
 
-def _llamar_sync(api_key: str, modelo: str, prompt: str, schema_cls: Any = None) -> str:
+def _llamar_sync(api_key: str, modelo: str, prompt: str, schema_cls: Any = None, proyecto: str = "") -> str:
     client = genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(timeout=TIMEOUT_GEMINI_SEG * 1000),
@@ -248,7 +250,7 @@ def _llamar_sync(api_key: str, modelo: str, prompt: str, schema_cls: Any = None)
         contents=prompt,
         config=types.GenerateContentConfig(**cfg_kwargs),
     )
-    _registrar_uso(resp)
+    _registrar_uso(resp, proyecto, modelo)
     return resp.text or ""
 
 
@@ -282,7 +284,9 @@ def consultar_gemini_con_pool(
     ttl_cache_seg: int = 1800,
     log_fn: Optional[Any] = None,
 ) -> Tuple[str, str]:
-    keys = descubrir_api_keys()
+    entradas_keys = _obtener_entradas_api_keys()
+    nombre_por_valor = {valor: nombre for nombre, valor in entradas_keys}
+    keys = list(dict.fromkeys(valor for _nombre, valor in entradas_keys))
     if not keys:
         with _LOCK_POOL:
             _ESTADO_GEMINI["degradado"] = True
@@ -339,9 +343,10 @@ def consultar_gemini_con_pool(
                             f"[GEMINI POOL] Consultando {modelo} "
                             f"(Key #{idx_real}/{len(keys)})..."
                         )
+                    proyecto = registrar_intento(nombre_por_valor.get(api_key, "GEMINI_API_KEY"), api_key, modelo)
                     # El SDK ya aplica timeout HTTP. No envolver en ThreadPoolExecutor:
                     # su context manager podía bloquear el supervisor después del timeout.
-                    texto = _llamar_sync(api_key, modelo, prompt, schema_cls)
+                    texto = _llamar_sync(api_key, modelo, prompt, schema_cls, proyecto)
 
                     etiqueta = f"{modelo} (Key #{idx_real}/{len(keys)})"
                     with _LOCK_POOL:
@@ -369,6 +374,7 @@ def consultar_gemini_con_pool(
                     msg_err = str(err)
                     if "429" in msg_err or "RESOURCE_EXHAUSTED" in msg_err.upper():
                         demora = _extraer_retry_delay_segundos(msg_err)
+                        registrar_429(proyecto, modelo)
                         hasta = _registrar_cooldown(api_key, modelo, demora)
                         cooldowns_vistos.append(hasta)
                         if log_fn:
