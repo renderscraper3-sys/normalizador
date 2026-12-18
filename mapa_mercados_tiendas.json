@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "descripcion": "Clasificación manual y evidencias de mercado de tiendas. Nunca clasificar un producto por el prefijo del EAN.",
+  "dominios": {
+    "cuspide.com": {
+      "mercado": "AR",
+      "estado": "AR_ACTIVO",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "CUIT 30-53909781-0 y domicilio legal de Cúspide Libros S.A.U. en Buenos Aires; sitio oficial https://cuspide.com/centrodeayuda/",
+        "El sitio ofrece envíos dentro de Argentina, publica precios en ARS y también contempla destinos internacionales; mercado local argentino https://cuspide.com/editorial/general/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "yenny-elateneo.com": {
+      "mercado": "AR",
+      "estado": "AR_ACTIVO",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Sitio comercial con precios en pesos argentinos y sucursales en Argentina https://www.yenny-elateneo.com/",
+        "Envíos nacionales por Andreani y retiro en sucursales argentinas; también declara envíos internacionales https://www.yenny-elateneo.com/metodos-de-envio/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "romanohnos.com": {
+      "mercado": "AR",
+      "estado": "AR_ACTIVO",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La empresa declara operar en el mercado mayorista argentino con distribución en todo el país.",
+        "Domicilio en Burzaco, Buenos Aires, y teléfono argentino; sitio oficial https://www.romanohnos.com/contactenos.php"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "farmaciageneralpaz.com": {
+      "mercado": "AR",
+      "estado": "AR_ACTIVO",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Los términos identifican como responsable a OSCAR PERNOCHI S.A., con domicilio en Córdoba, Argentina y teléfono local.",
+        "Los términos hacen referencia expresa a www.farmaciageneralpaz.com; sitio legal https://farmaciageneralpaz.batitienda.com/terms"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "asiamayorista.com": {
+      "mercado": "AR",
+      "estado": "AR_ACTIVO",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Contacto comercial con teléfono de Rosario (341) y correo asiamayoristarosario@gmail.com; https://asiamayorista.com/index.php?pagina=contacto",
+        "El catálogo publica precios en pesos y anuncia envíos a todo el país https://asiamayorista.com/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "phoeniximport.com": {
+      "mercado": "NL",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La web identifica a Mani Bhadra B.V. y su sede en De Vesting 14, 7722 GA Dalfsen, Países Bajos.",
+        "El sitio indica que vende a empresas y no a particulares; fuente oficial https://www.phoeniximport.com/es/pages/contactos"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "russelcoinc.com": {
+      "mercado": "US",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Dirección comercial 106 Melrich Rd, Cranbury, NJ 08512, Estados Unidos.",
+        "Teléfono +1 732-860-3187 y catálogo mayorista en dólares; sitio oficial https://russelcoinc.com/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "myotcstore.com": {
+      "mercado": "US",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La tienda declara estar ubicada en New York, Estados Unidos, y ofrece envíos globales.",
+        "Dirección de contacto 19-35 Hazen Street, East Elmhurst, NY 11370; https://www.myotcstore.com/faqs/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "fahorro.com": {
+      "mercado": "MX",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Los términos oficiales identifican a Comercializadora Farmacéutica de Chiapas, S.A. de C.V. y al mercado mexicano.",
+        "Fuente oficial https://www.fahorro.com/terminos-y-condiciones-vendedores"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "farmaciasknop.com": {
+      "mercado": "CL",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La web oficial lista sucursales en distintas ciudades y regiones de Chile.",
+        "Direcciones comerciales y teléfonos chilenos; https://www.farmaciasknop.com/stores"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "supermaxi.com": {
+      "mercado": "EC",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Los términos oficiales se rigen por la legislación de la República del Ecuador y los opera Corporación Favorita C.A.",
+        "La web lista locales Supermaxi/Megamaxi en Quito, Guayaquil y otras ciudades ecuatorianas; https://www.supermaxi.com/terminos-y-condiciones y https://www.supermaxi.com/locales"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "bizgram.com": {
+      "mercado": "SG",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La empresa se identifica como Bizgram Asia Pte. Ltd. y declara su showroom en Sim Lim Square, Singapur.",
+        "Dirección 1 Rochor Canal Road, Singapore 188504 y teléfono +65 6334 6455; https://bizgram.com/contact"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "mac-center.com": {
+      "mercado": "CO",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "Los términos identifican a Mac Center Colombia S.A.S., NIT 900311581-7, con domicilio en Bogotá, Colombia.",
+        "Teléfono +57 y tiendas listadas en distintas ciudades colombianas; https://mac-center.com/pages/terminos-y-condiciones"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "mojopicon.com": {
+      "mercado": "ES",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La web declara un catálogo de más de 140.000 productos de supermercados españoles.",
+        "Lista cadenas como Mercadona, Carrefour, Lidl y Dia y rankings por supermercados españoles; https://mojopicon.com/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "comepuro.com": {
+      "mercado": "ES",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "El sitio declara analizar miles de productos del mercado español y cita marcas/cadenas como Hacendado, Carrefour, Eroski, Dia, Lidl y Mercadona.",
+        "Fuente oficial https://comepuro.com/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "simodistribuciones.com": {
+      "mercado": "CO",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "La sección oficial Sobre Nosotros declara explícitamente que Simo Distribuciones es una empresa colombiana de importación y distribución.",
+        "El sitio se presenta como distribuidor mayorista en Pereira; https://simodistribuciones.com/"
+      ],
+      "updated_at": "2026-12-15"
+    },
+    "sneakerdistrict.com": {
+      "mercado": "NL",
+      "estado": "INTERNACIONAL",
+      "confianza": 1,
+      "fuente": "manual",
+      "evidencias": [
+        "El sitio oficial se describe como arraigado en la cultura urbana de Ámsterdam y publica los precios en euros.",
+        "Etrias identifica Sneaker District como su tienda física de Ámsterdam y declara su sede central en Boxtel, Países Bajos; https://www.etrias.nl/over-etrias/vacatures"
+      ],
+      "updated_at": "2026-12-15"
+    }
+  }
+}

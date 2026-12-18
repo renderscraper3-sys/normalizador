@@ -1,0 +1,150 @@
+name: Pipeline Scraping y Normalizacion Cloud
+
+permissions:
+  actions: write
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pipeline_cloud.yml"
+      - "core/pipeline_continuation.py"
+      - "supervisor_guardian.py"
+
+concurrency:
+  group: pipeline-no-vtex-cloud-v2
+  cancel-in-progress: false
+
+jobs:
+  ejecutar-supervisor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Cachear progreso SQLite de scrapers
+        uses: actions/cache@v4
+        with:
+          path: |
+            scrapers_generados/datos_*.db
+            scrapers_generados/gemini_cooldowns.json
+          key: scrapers-db-${{ github.run_id }}
+          restore-keys: |
+            scrapers-db-
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Verificar protecciones de cierre
+        run: python -m unittest discover -s tests -v
+
+      - name: Ejecutar Supervisor Guardián Cloud
+        env:
+          MODO_CLOUD: "1"
+          MAX_RUNTIME_MIN: "15"
+          MARGEN_CIERRE_SEG: "120"
+          MAX_PROCESOS_SIMULTANEOS: "8"
+          INTERVALO_LOGS_CMD_SEG: "300"
+          GEMINI_MODEL: "gemini-3.5-flash-lite"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TEST_CHAT_ID: ${{ secrets.TELEGRAM_TEST_CHAT_ID }}
+        run: python supervisor_guardian.py
+
+      - name: Publicar archivo VTEX de análisis (no ejecutable)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: urls-vtex-analisis-${{ github.run_number }}
+          path: urls_vtex_analisis.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publicar observaciones de mercados para recuperación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observaciones-mercados-${{ github.run_number }}
+          path: |
+            scrapers_generados/observaciones_mercado_pendientes.jsonl
+            mapa_mercados_tiendas.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Publicar diagnóstico de extracción por tienda
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-scrapers-${{ github.run_number }}
+          path: |
+            scrapers_generados/log_*.txt
+            scrapers_generados/test_*.log
+            scrapers_generados/diagnostico_scrapers_*.json
+            scrapers_generados/metricas_corrida_*.json
+            scrapers_generados/telemetria_scrapers/**/*.json
+            scrapers_generados/telemetria_scrapers/**/*.jsonl
+            scrapers_generados/telemetria_scrapers/**/*.html
+            progreso_scrapers.json
+            estado_auditoria_viva.json
+            pipeline_continuation.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Detectar si queda trabajo en la cola
+        id: continuidad
+        if: success()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          ruta = Path("pipeline_continuation.json")
+          dispatch = False
+          pendientes = 0
+
+          if ruta.exists():
+              estado = json.loads(ruta.read_text(encoding="utf-8"))
+              if not isinstance(estado, dict):
+                  raise ValueError("pipeline_continuation.json debe contener un objeto JSON.")
+              pendientes = max(0, int(estado.get("pendientes", 0)))
+              dispatch = estado.get("continuar") is True and pendientes > 0
+              print(
+                  "[AUTO-CONTINUACIÓN] "
+                  + ("Quedan tareas; se solicitará otro workflow." if dispatch else "No quedan tareas pendientes.")
+                  + f" pendientes={pendientes}"
+              )
+          else:
+              print("[AUTO-CONTINUACIÓN] No existe manifiesto de continuidad; no se dispara otro workflow.")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as salida:
+              print(f"dispatch_next={str(dispatch).lower()}", file=salida)
+          PY
+
+      - name: Disparar el siguiente workflow cloud
+        if: success() && steps.continuidad.outputs.dispatch_next == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/pipeline_cloud.yml/dispatches" \
+            -f ref=main
+          echo "[AUTO-CONTINUACIÓN] Workflow siguiente enviado a la cola de GitHub Actions."

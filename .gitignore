@@ -1,0 +1,12 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+.backups/
+__pycache__/
+*.pyc
+guardian_live.log
+ultimo_incidente.json
+estado_auditoria_viva.json
+scrapers_generados/log_*.txt
+scrapers_generados/*.bat

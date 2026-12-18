@@ -1,0 +1,2984 @@
+{
+  "updated_at": "2026-12-18T06:37:17.821536+00:00",
+  "total": 159,
+  "urls": [
+    {
+      "url": "https://www.maxidescuento.com.ar/acondicionador/11523702-sedal-acondicionador-x190m-crema-balance-7791293045863-7791293045863.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791293045863",
+      "producto_referencia": "Acondicionador Sedal crema balance 190 cc",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/100-limpiadores-y-desengrasantes",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791130146883",
+      "producto_referencia": "Limpiador Procenex baño gatillo 500 ml",
+      "rubro": "Limpieza > Limpieza de Baño",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/alimento-gato-cat-chow-esterilizados-pescadocarne-3k-gr",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "8445290070647",
+      "producto_referencia": "Alimento Esterilizado Pescado Cat Chow 3 Kg",
+      "rubro": "Mascotas > Alimento para Gatos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-descremado-la-serenisima-nutricion-activa-frutilla-190-g-7791337010338",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010338",
+      "producto_referencia": "Yogurt Firme Descremado Frutilla 190g Nutrición Activa La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-la-serenisima-descremado-frutilla-190g-7791337010338",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010338",
+      "producto_referencia": "Yogurt Firme Descremado Frutilla 190g Nutrición Activa La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11535704-headshoulders-shx-375m-nvo-carbon-act-7500435138000-7500435138000.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7500435138000",
+      "producto_referencia": "Shampoo Anti-Caspa Charcoal 375 Ml Head y Shoulders",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/salchichas-swift-clasicas-6-u-225-g-7790360983947",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790360983947",
+      "producto_referencia": "Salchichas Swift Clásicas 6 U 225 G",
+      "rubro": "Frescos y Lácteos > Fiambres y Embutidos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11537201-dove-bond-intense-repair-shampoo-x400m-7791293051017-7791293051017.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791293051017",
+      "producto_referencia": "Shampoo Dove Bond Repair + Péptido 400 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/suavizantes-y-perfumantes/1709301-comfort-concsuavizante-botx500m-secrets-36-7891150091979-7891150091979.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7891150091979",
+      "producto_referencia": "Suavizante Comfort Concentrado Secrets 36 Ingredientes 500ml",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/shampoo/15539-dove-sh-bond-intense-repair-x-400ml-7791293051017.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791293051017",
+      "producto_referencia": "Shampoo Dove Bond Repair + Péptido 400 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-bebible-ser-pro-15g-proteinas-banana-190g-7791337010765",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010765",
+      "producto_referencia": "Yogur Ser Pro Con Proteina Banana Bot 190g",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/budin-arcor-vainilla-con-trocitos-de-chocolate-215-g-7790040153011",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790040153011",
+      "producto_referencia": "Budin Con Chips 215g Arcor",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/vodka-skyy-cosmic-700-cc",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7791200200835",
+      "producto_referencia": "Vodka Infusions Cosmic Skyy 700 Ml",
+      "rubro": "Bebidas > Bebidas Blancas y Destilados",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Texto visible HTML"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/agua-mineral-villavicencio-sin-gas-500-ml-7799155000173",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7799155000173",
+      "producto_referencia": "Agua Mineral Sin Gas 500 Ml Villavicencio",
+      "rubro": "Bebidas > Aguas y Sodas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/agua-mineral-villavicencio-500-cc",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7799155000173",
+      "producto_referencia": "Agua Mineral Sin Gas 500 Ml Villavicencio",
+      "rubro": "Bebidas > Aguas y Sodas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/pan-lactal-blanco-550g-7793890262476",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7793890262476",
+      "producto_referencia": "Pan Blanco Lactal x 550 Gr",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011485967-elvive-ac-colageno-lifter-x-400-ml-7790033342125.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790033342125",
+      "producto_referencia": "Acondicionador Collagen Lifter 400 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/flan-danette-con-caramelo-2u-95g-7791337010604",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010604",
+      "producto_referencia": "Flan Vainilla X 190 Grs Danette",
+      "rubro": "Frescos y Lácteos > Postres y Dulce de Leche Frescos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/vino-tinto-santa-julia-reserva-malbec-750ml-7791728247671",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791728247671",
+      "producto_referencia": "Vino Tinto Santa Julia Reserva Malbec 750ml",
+      "rubro": "Bebidas > Vinos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/vino-santa-julia-reserva-malbec-750-cc-1",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7791728247671",
+      "producto_referencia": "Vino Tinto Santa Julia Reserva Malbec 750ml",
+      "rubro": "Bebidas > Vinos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90173801-cabrales-lplanta-cafe-molidox-500g-7790550000164-7790550000164.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790550000164",
+      "producto_referencia": "Café La Planta De Café Molido 500 Gr",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/golosinas/90166601-arcor-turron-mani-x-80g-nvo-7790580240400-7790580240400.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790580240400",
+      "producto_referencia": "Turrón de Maní Arcor 80 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90116701-cabrales-cafe-torrado-molido-x-250g-7790550000157-7790550000157.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790550000157",
+      "producto_referencia": "Café Molido La Planta De Café Torrado 250 Gr",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-descremado-dahi-con-frutos-del-bosque-190-g-7798136870682",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7798136870682",
+      "producto_referencia": "Yogur Descremado Dahí Con Frutos Del Bosque 190g",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/limpiadores-liquidos-y-en-crema/4107201-ceramicol-pisos-plastifx-875m-7790520028556-7790520028556.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520028556",
+      "producto_referencia": "Autobrillo Botella 875 Ml Ceramicol",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/13223501-dove-men-desaeroantx150m-energy-bnvo-7506306254459-7506306254459.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7506306254459",
+      "producto_referencia": "Desodorante Men + care72hs 150ml Dove",
+      "rubro": "Perfumería y Cuidado Personal > Desodorantes y Antitranspirantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011490113-detergente-cif-concentrado-active-gel-original-x-500ml-7791290796706.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791290796706",
+      "producto_referencia": "Detergente Concentrado Cif Active Gel Original 500 ml",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011473112-arcor-salsa-tuco-x-340gr-7790580134518.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790580134518",
+      "producto_referencia": "Salsa tuco Arcor doy pack 340 g",
+      "rubro": "Almacén > Salsas y Tomates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011471186-quitamanchas-vanish-polvo-ropa-blanca-bca-oxi-dp-x-120gr-7501058753458.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7501058753458",
+      "producto_referencia": "Quitamanchas Vanish polvo blanco 120 g",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-yogurisimo-griego-frutilla-180g-7791337010918",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010918",
+      "producto_referencia": "Yogur Griego Firme Frutilla 180g Yogurisimo",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/desodorantes/13301-rexona-deo-aerosol-fem-clinical-classic-96hs-ant-x-91gr-7506306214989.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7506306214989",
+      "producto_referencia": "Desodorante Antitranspirante Aerosol Clinical Classic 150 Ml Rexona",
+      "rubro": "Perfumería y Cuidado Personal > Desodorantes y Antitranspirantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/cuidado-personal/3011473196-cereal-nesquik-matinal-x-210gr-7891000337271.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7891000337271",
+      "producto_referencia": "Cereal 210 Grs Nesquik®",
+      "rubro": "Almacén > Cereales y Barritas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/14959-higienol-papel-hexpofresh-30m-x4r-6182-7790250016182.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790250016182",
+      "producto_referencia": "Papel higiénico Higienol Fresh hoja simple 30 mts 4 uni",
+      "rubro": "Limpieza > Papeles y Descartables",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.oxfordlibreria.com.ar/bizcochistos-don-satur-dulces-7795735000335",
+      "dominio": "www.oxfordlibreria.com.ar",
+      "dominio_raiz": "oxfordlibreria.com.ar",
+      "ean_buscado": "7795735000335",
+      "producto_referencia": "Bizcochos Don Satur Dulces 200 Gr",
+      "rubro": "Almacén > Galletitas y Bizcochos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Magento",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/jugo-en-polvo-arcor-anana-15g-7790580141516",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790580141516",
+      "producto_referencia": "Jugo En Polvo Arcor Anana X 15 Gr Jugo en Polvo Sabor Ananá 15 Grs Arcor",
+      "rubro": "Bebidas > Jugos y Saborizadas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-cremoso-la-serenisima-entero-vainilla-4u-120g-7791337010390",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010390",
+      "producto_referencia": "Yog Cremoso La Serenisima Vainilla 480g Nutrición Activa",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/1702701-zorro-suavizante-doypack-x-3l-bouquet-gardenias-7791130963497-7791130963497.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791130963497",
+      "producto_referencia": "Detergente para ropa oscura Woolite baja espuma dp 450 ml",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/solar/238-dermaglos-linea-solar-fps50-nino-emulsx180-ml-7793742003790.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7793742003790",
+      "producto_referencia": "Protector Dermaglos Niños Factor 50 x 180cc",
+      "rubro": "Perfumería y Cuidado Personal > Protección Solar y Repelentes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90122201-taragui-te-clasico-saquitos-x50u-7790387800142-7790387800142.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790387800142",
+      "producto_referencia": "Te Sin Filtro Diamantado Taragui 50 Saquitos",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90167601-la-merced-yerba-x1kg-campo-sur-7790387015447-7790387015447.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790387015447",
+      "producto_referencia": "Yerba Mate La Merced Campo Sur 1kg",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-griego-bebible-yogurisimo-frutilla-190g-7791337010826",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010826",
+      "producto_referencia": "Yogur Yogurisimo Griego Botella Frutilla 190g",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/azucar-ledesma-blanco-refinado-superior-1-kg",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7792540250450",
+      "producto_referencia": "Azúcar Molida 1 Kg Ledesma",
+      "rubro": "Almacén > Endulzantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/15046-sussex-cocina-rollo-clasbco-x-3-7790250056881.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790250056881",
+      "producto_referencia": "Rollo Cocina Clásico 50 Paños 3 Un Sussex",
+      "rubro": "Limpieza > Papeles y Descartables",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/acondicionador/11538802-tresemme-acondx-500m-keratina-frc-p-7791293049960-7791293049960.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791293049960",
+      "producto_referencia": "Acondicionador Tresemmé keratina antifrizz 500 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/alimento-para-gato-gati-adultos-sabor-carne-y-pollo-3kg-8445290585042",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "8445290585042",
+      "producto_referencia": "Alimento Para Gato Carne y Pollo Gati x 3 Kg",
+      "rubro": "Mascotas > Alimento para Gatos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/acondicionador/14907-tresemme-ac-keratina-antifrizz-nf-x-500-ml-7791293049960.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791293049960",
+      "producto_referencia": "Acondicionador Tresemmé keratina antifrizz 500 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-griego-bebible-yogurisimo-frutilla-1-1kg-7791337010895",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010895",
+      "producto_referencia": "Yogur Griego Bebible Yogurísimo Frutilla 1.1kg",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/1704501-trenet-prelavado-roll-on-x-120m-7793253401030-7793253401030.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793253401030",
+      "producto_referencia": "Quitamanchas Trenet inspirado por Ayudin Ropa (Bolilla) 120 ml",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/pan-de-hamburguesa-bimbo-artesano-240-g-4-u-7793890258998",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7793890258998",
+      "producto_referencia": "Pan de Hamburguesa Bimbo Artesano 4 Ud",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/90050401-don-satur-pan-dulce-x400g-c-frutas-7795735601013-7795735601013.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7795735601013",
+      "producto_referencia": "Pan Dulce Don Satur con Frutas x 400gr",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/pimienta-blanca-alicante-en-granos-sin-tacc-25gr-7790150551363",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790150551363",
+      "producto_referencia": "Pimienta Blanca Alicante Grano X25gr",
+      "rubro": "Almacén > Aderezos y Condimentos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/insecticidas-en-aerosol/3204101-raid-aeromax-mata-cucarachas-x360c-7790520025777-7790520025777.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520025777",
+      "producto_referencia": "Mata cucarachas y arañas Raid max sin olor en aerosol 360 cc",
+      "rubro": "Limpieza > Insecticidas y Repelentes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/verano/3011475515-raid-max-sin-olor-mata-cucaracha-360-ins-7790520025777.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790520025777",
+      "producto_referencia": "Mata cucarachas y arañas Raid max sin olor en aerosol 360 cc",
+      "rubro": "Limpieza > Insecticidas y Repelentes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90035101-terrabusi-galletvariedad-x-390g-nvo-7622202839962-7622202839962.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7622202839962",
+      "producto_referencia": "Galletitas Dulces Terrabusi Variedad 390 G",
+      "rubro": "Almacén > Galletitas y Bizcochos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/desodorantes-de-ambientes-y-desinfectantes/1100901-poett-desambaero-x-360m-nvo-lavanda-7793253004231-7793253004231.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793253004231",
+      "producto_referencia": "Desodorante de ambiente Poett frescura de lavanda en aerosol 360 ml",
+      "rubro": "Limpieza > Desodorantes y Aromatizantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011479607-aromatizante-de-ambiente-poett-aer-multiamb-lavanda-x-360ml-7793253004231.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7793253004231",
+      "producto_referencia": "Desodorante de ambiente Poett frescura de lavanda en aerosol 360 ml",
+      "rubro": "Limpieza > Desodorantes y Aromatizantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011469579-papas-fritas-lays-queso-y-cebolla-x-77gr-7790310985557.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790310985557",
+      "producto_referencia": "Papas Fritas Lays Queso Y Cebolla 77g",
+      "rubro": "Almacén > Snacks y Picadas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011486035-detergente-cif-concentrado-active-gel-limon-x-500ml-7791290794061.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791290794061",
+      "producto_referencia": "Detergente Cif Bioactive Limón Botella 500 ml",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11533101-pantene-prov-miracles-shampoo-x400m-detox-7500435229821-7500435229821.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7500435229821",
+      "producto_referencia": "Shampoo Pantene Detox x 400cc",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/cuidado-personal/3011480027-edulcorante-hileret-stevia-200-ml-7794940000796.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7794940000796",
+      "producto_referencia": "Edulcorante líquido Hileret con stevia 200 cc",
+      "rubro": "Almacén > Endulzantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/espumante-latitud-33-rosado-750-cc",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7790975204161",
+      "producto_referencia": "Espumante Latitud 33 Sweet Rosé 750 Cc",
+      "rubro": "Bebidas > Espumantes y Sidras",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.mansosprecios.com.ar/producto/fideos-favorita-dedalitos-500g-7790070321435",
+      "dominio": "www.mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790070321435",
+      "producto_referencia": "Fideos Favorita Dedalitos x 500gr",
+      "rubro": "Almacén > Pastas Secas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/toallastampones-y-protectores/14803601-tena-dprotnatural-care-x15u-s-a-106115-7790770602865-7790770602865.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790770602865",
+      "producto_referencia": "Protector diario Tena discreet natural care sin alas 15 uni",
+      "rubro": "Perfumería y Cuidado Personal > Protección Femenina",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011489696-colgate-cepillo-dental-harry-potter-x-2-un-7509546702469.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7509546702469",
+      "producto_referencia": "cepillo infantil colgate harry potter x 2un",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Bucal",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/cafe-molido-nescafe-gold-tostado-y-molido-intenso-250-g-8445290114174",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "8445290114174",
+      "producto_referencia": "Café Molido Intenso Tostado Oscuro 250 Grs Nescafé Gold",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/limpiadores-y-desengrasantes/1003701-ayudin-limpantihongos-doypx-450m-7793253005467-7793253005467.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793253005467",
+      "producto_referencia": "Limpiador Antihongos Removedor Activo 450 Cc Ayudin",
+      "rubro": "Limpieza > Limpieza de Baño",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/espacio-breve/3011486251-limpiador-de-bano-ayudin-antihongos-doypack-x-450-ml-7793253005467.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7793253005467",
+      "producto_referencia": "Limpiador Antihongos Removedor Activo 450 Cc Ayudin",
+      "rubro": "Limpieza > Limpieza de Baño",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/detergentes-y-lavavajillas/1401201-magistral-ultra-detergente-x-300m-limon-7790990003022-7790990003022.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790990003022",
+      "producto_referencia": "Detergente Magistral Ultra Limón Botella 300 ml",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/16387-detergente-magistral-limon-x-300ml-7790990003022.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790990003022",
+      "producto_referencia": "Detergente Magistral Ultra Limón Botella 300 ml",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciasrp.com.ar/cuidados/15494-gillette-espuma-de-afeitar-foamy-regular-312-gr-7500435224604.html",
+      "dominio": "www.farmaciasrp.com.ar",
+      "dominio_raiz": "farmaciasrp.com.ar",
+      "ean_buscado": "7500435224604",
+      "producto_referencia": "Espuma De Afeitar Foamy Con Textura Cremosa 322 Ml Gillette",
+      "rubro": "Perfumería y Cuidado Personal > Afeitado y Depilación",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/aprestos/300901-robin-apresto-doypx-900m-pc-7791130001212-7791130001212.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791130001212",
+      "producto_referencia": "Robin Apresto Gatillo Doypack 900ml",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/leche-en-polvo-la-serenisima-descremada-200-g-7790742436207",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790742436207",
+      "producto_referencia": "Leche En Polvo La Serenisima Descremada 200 G",
+      "rubro": "Frescos y Lácteos > Leches",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90126801-don-satur-bizcocho-grasa-x200g-7795735000328-7795735000328.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7795735000328",
+      "producto_referencia": "Bizcocho Don Satur Salado 200g",
+      "rubro": "Almacén > Galletitas y Bizcochos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11528701-dove-shampoo-x200m-regeneracion-ext-7791293047003-7791293047003.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791293047003",
+      "producto_referencia": "Shampoo Dove Regeneración + Retinol 200 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90133701-preferido-pan-rallado-x-1kg-7790070433176-7790070433176.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790070433176",
+      "producto_referencia": "Pan Rallado Familiar 1 Kg Preferido Pan Rallado Fortificado Preferido 1 Kg",
+      "rubro": "Almacén > Harinas y Rebozadores",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/suavizantes-y-perfumantes/1714201-vivere-suavizdoypx3l-expfloral-nvo-7791290796621-7791290796621.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791290796621",
+      "producto_referencia": "Suavizante para ropa Vivere Explosión Floral Doypack 3 lts",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/170-suavizantes-y-perfumantes",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791290796621",
+      "producto_referencia": "Suavizante para ropa Vivere Explosión Floral Doypack 3 lts",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-la-serenisima-descremado-vainilla-190g-7791337010321",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010321",
+      "producto_referencia": "Yogurt Firme Descremado Vainilla 190g Nutrición Activa La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/aperitivo-gancia-hibiscus-vodka-473ml-7790950144826",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790950144826",
+      "producto_referencia": "Aperitivo Gancia Hibiscus x 473cc",
+      "rubro": "Bebidas > Vinos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-griego-firme-yogurisimo-vainilla-180g-7791337010925",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010925",
+      "producto_referencia": "Yogur Griego Firme Vainilla 180g Yogurisimo",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11535703-headshoulders-shx-375m-nvo-manzana-7500435019880-7500435019880.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7500435019880",
+      "producto_referencia": "Shampoo Head & Shoulders manzana fresh 375 cc",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90005001-cabrales-super-cafe-molidox-250g-7790550022234-7790550022234.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790550022234",
+      "producto_referencia": "Café Molido Cabrales 250 Gr",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/shampoo/11542501-elvive-shx-200m-glycolic-cristal-7790033338203-7790033338203.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790033338203",
+      "producto_referencia": "Shampoo Elvive Glycolic Cristal 200 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/queso-blanco-untable-la-serenisima-original-460g-7791337009844",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337009844",
+      "producto_referencia": "Queso Blanco Untable La Serenísima Original 460g",
+      "rubro": "Frescos y Lácteos > Quesos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90106201-knorr-caldo-cubos-x12u-nvo-verdura-7794000008557-7794000008557.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7794000008557",
+      "producto_referencia": "Caldo Knorr De Verdura Deshidratado 12 Ud",
+      "rubro": "Almacén > Comidas Listas y Caldos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/apresto-robin-fragancia-duradera-repuesto-450ml-7791130963329",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791130963329",
+      "producto_referencia": "Apresto para ropa Robin dp 450 cc",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/300301-robin-apresto-doypx-450m-7791130963329-7791130963329.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791130963329",
+      "producto_referencia": "Apresto para ropa Robin dp 450 cc",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90131301-arcor-pan-dulce-cfrutas-x-400g-7790040127272-7790040127272.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790040127272",
+      "producto_referencia": "Pan Dulce Arcor con Frutas 400 Gr",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/milanesas-grandes-de-soja-lucchetti-4u-650g-7790070036438",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790070036438",
+      "producto_referencia": "Milanesas Grandes De Soja Lucchetti 4u 650g",
+      "rubro": "Congelados > Hamburguesas y Rebozados",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/galletitas-anillos-terrabusi-300-gr",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7622201504007",
+      "producto_referencia": "Galletitas Dulces Terrabusi Anillitos 300 G",
+      "rubro": "Almacén > Galletitas y Bizcochos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/chizitos-de-maiz-sabor-a-queso-cheetos-original-x-229-g-7790310985748",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790310985748",
+      "producto_referencia": "Snacks Salados Horneados Sabor Queso 229 Grs Cheetos Chizitos Cheetos Original 229 G",
+      "rubro": "Almacén > Snacks y Picadas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011490124-risotto-listo-knorr-4-quesos-200-gr-7794000009578.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7794000009578",
+      "producto_referencia": "Risotto Cuatro Quesos X 200 Grs Knorr",
+      "rubro": "Almacén > Arroz, Legumbres y Secos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90122101-arcor-mermelada-light-x-390g-ciruela-7790580132248-7790580132248.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790580132248",
+      "producto_referencia": "Mermelada Arcor Light De Ciruela 390gr",
+      "rubro": "Almacén > Mermeladas y Dulces",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/desodorantes-de-ambientes-y-desinfectantes/1102604-cif-desinfectante-aerox-360c-floral-7791290796362-7791290796362.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7791290796362",
+      "producto_referencia": "Aerosol Desinfectante de Ambientes y superficies Cif Floral 360 ml",
+      "rubro": "Limpieza > Desodorantes y Aromatizantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011470837-gaseosa-sprite-lata-x-354ml-7790895000270.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790895000270",
+      "producto_referencia": "Gaseosa Sprite Lima-limón 354 Ml",
+      "rubro": "Bebidas > Gaseosas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/90037902-knorr-noodles-coreanos-x-61g-vegetales-7794000009639-7794000009639.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7794000009639",
+      "producto_referencia": "Ramen Noodles X 67 Grs Knorr",
+      "rubro": "Almacén > Purés y Sopas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/fideos-listos-knorr-noodle-coreano-vegetales-61g-7794000009639",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7794000009639",
+      "producto_referencia": "Ramen Noodles X 67 Grs Knorr",
+      "rubro": "Almacén > Purés y Sopas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/limpiadores-y-desengrasantes/1004101-mrmusculo-antigtotal-doypx-450c-naranja-7790520998880-7790520998880.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520998880",
+      "producto_referencia": "Limpiador antigrasa Mr músculo para cocina dp 450 cc",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/16366-mr-musculo-antigrasa-cocina-doypack-x-450-7790520998880.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790520998880",
+      "producto_referencia": "Limpiador antigrasa Mr músculo para cocina dp 450 cc",
+      "rubro": "Limpieza > Limpieza de Cocina y Vajilla",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011469622-bebida-isotonica-gatorade-manzana-x-500ml-7792170042005.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7792170042005",
+      "producto_referencia": "Isotónica Gatorade Manzana Botella 500 Ml",
+      "rubro": "Bebidas > Energizantes e Isotónicas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90038102-knorr-risotto-x-200g-hongos-7794000009561-7794000009561.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7794000009561",
+      "producto_referencia": "Risotto Knorr Hongos 200gr",
+      "rubro": "Almacén > Arroz, Legumbres y Secos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011490125-risotto-listo-knorr-hongos-x-200-gr-7794000009561.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7794000009561",
+      "producto_referencia": "Risotto Knorr Hongos 200gr",
+      "rubro": "Almacén > Arroz, Legumbres y Secos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-la-serenisima-entero-frutilla-190g-7791337010185",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010185",
+      "producto_referencia": "Yogur Firme Entero Sabor Frutilla 190 Grs La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-entero-la-serenisima-nutricion-activa-frutilla-190-g-7791337010185",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010185",
+      "producto_referencia": "Yogur Firme Entero Sabor Frutilla 190 Grs La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/papeles-higienicos/4800801-elegante-papel-higienico-max-x80m-x4u-7793344904228-7793344904228.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793344904228",
+      "producto_referencia": "Papel higiénico hoja simple Elegante 4 x 80 m",
+      "rubro": "Limpieza > Papeles y Descartables",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/alimento-para-perros-dog-chow-adultos-sabor-a-carne-pollo-y-huevo-1kg-8445290926722",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "8445290926722",
+      "producto_referencia": "Alimento perros Dog Chow high protein 1kg",
+      "rubro": "Mascotas > Alimento para Perros",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/acondicionador/12531401-plusbelle-esencia-enjuague-x970m-hialuronico-7790740001421-7790740001421.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790740001421",
+      "producto_referencia": "Plusbelle Esencia Acondicionador Hidratación Intensa 970 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/proteccion-femenina/9764-siempre-l-especial-con-alas-8-toa-hig-7790010002653.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790010002653",
+      "producto_referencia": "Toallas Siempre Libre Especial x 8un",
+      "rubro": "Perfumería y Cuidado Personal > Protección Femenina",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/cera-liquida-pisos-autobrillo-ceramicol-incoloro-repuesto-450-cc-7790520995650",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790520995650",
+      "producto_referencia": "Cera Líquida Pisos Autobrillo Ceramicol Incoloro Repuesto 450 ml",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/suavizante-comfort-frescor-intenso-1l-7891150028944",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7891150028944",
+      "producto_referencia": "Suavizante para ropa Comfort Frescor Intenso 1 lt",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/desodorantes/3011468938-dove-all-body-deo-raspberry-rose-150ml-7791293051666.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791293051666",
+      "producto_referencia": "Deo Fem Dove Allbody Raspberry X 150ml",
+      "rubro": "Perfumería y Cuidado Personal > Desodorantes y Antitranspirantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011479137-yerba-playadito-suave-500g-7793704000911.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7793704000911",
+      "producto_referencia": "Yerba Mate Suave Playadito 500gr",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/quitamanchas/3715401-vanish-quitamanchas-polvo-oxi-doypx450g-rosa-7702626214825-7702626214825.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7702626214825",
+      "producto_referencia": "Quitamanchas Vanish polvo rosa repuesto 450 g",
+      "rubro": "Limpieza > Cuidado de la Ropa",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/servilletas-y-panuelos/5900101-elegante-servilletas-x80u-7793344902057-7793344902057.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793344902057",
+      "producto_referencia": "Servilletas Descartables Elegante 80 U",
+      "rubro": "Limpieza > Papeles y Descartables",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/leche-la-serenisima-ultra-parc-descremada-multivit-2-sachet-1-lt-7790742348203",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790742348203",
+      "producto_referencia": "Leche Descremada La Serenísima 2sachet 1lt Leche Descremada 1 Lts x 2% La Serenisima",
+      "rubro": "Frescos y Lácteos > Leches",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/maquina-bic-soleil-escape-le-3-u",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7501014501390",
+      "producto_referencia": "Maquina de afeitar femenina Bic comfort 2 3 uni Maquina de afeitar femenina Bic comfort 2 3 uni",
+      "rubro": "Perfumería y Cuidado Personal > Afeitado y Depilación",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011485318-dove-mascara-uv-repair-glow-x-250gr-7891150103481.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7891150103481",
+      "producto_referencia": "Crema Dove Tratamiento Uv Repair x 250cc",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011476231-blem-limpiador-piso-plast-flotante-almendra-dp-x-400-cc-7790520028648.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7790520028648",
+      "producto_referencia": "Limpiador de Pisos Plastificados y Flotantes Blem Original Repuesto Económico 400 ml",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/palitos-sabor-a-queso-pehuamar-165-g-7790310985526",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790310985526",
+      "producto_referencia": "Palitos Sabor A Queso Pehuamar X 165 Gr",
+      "rubro": "Almacén > Snacks y Picadas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90113301-arlistan-cafe-instantaneo-x-170g-7790070933638-7790070933638.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790070933638",
+      "producto_referencia": "Café Suave Mas Aroma Arlistan 170 Gr",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/cafe-nescafe-dolca-cappuccino-8u-100g-8445291749245",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "8445291749245",
+      "producto_referencia": "Café Nescafé Dolca Cappuccino 8u 100g",
+      "rubro": "Almacén > Infusiones y Cacao",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/410-limpiadores-liquidos-y-en-crema",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520028648",
+      "producto_referencia": "Limpiador de Pisos Plastificados y Flotantes Blem Original Repuesto Económico 400 ml",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.mansosprecios.com.ar/producto/agua-saborizada-aquarius-naranja-1-5l-7790895641237",
+      "dominio": "www.mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790895641237",
+      "producto_referencia": "Saborizada Aquarius Naranja 1.5lt Agua Saborizada Sabor Naranja 1.5 Lts Aquarius",
+      "rubro": "Bebidas > Aguas y Sodas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/golosinas/90198401-milka-alfajor-simpx1u-x-42g-mousse-7622300759506-7622300759506.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7622300759506",
+      "producto_referencia": "Alfajor Milka Simple Mousse 42 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/vino-tinto-salentein-blend-cabernet-franc-malbec-750ml-7798074865931",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7798074865931",
+      "producto_referencia": "Vino Barrel Blend 750ml Salentein",
+      "rubro": "Bebidas > Vinos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "A medida / Otro",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-ser-vainilla-190g-7791337007246",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337007246",
+      "producto_referencia": "Yogur Firme Sabor Vainilla Ser 190 Gr",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-entero-la-serenisima-vainilla-1300g-7791337010505",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010505",
+      "producto_referencia": "Yogur Entero Sabor Vainilla Sachet 1300 Grs La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-bebible-la-serenisima-entero-vainilla-1-3kg-7791337010505",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010505",
+      "producto_referencia": "Yogur Entero Sabor Vainilla Sachet 1300 Grs La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90121801-arcor-mermelada-x-454g-ciruela-7790580123437-7790580123437.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790580123437",
+      "producto_referencia": "Mermelada Arcor Ciruela x 454gr",
+      "rubro": "Almacén > Mermeladas y Dulces",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/hamburguesas-paty-grandes-2u-240g-7790670050612",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790670050612",
+      "producto_referencia": "Hamburguesas Paty Grandes 2u 240g",
+      "rubro": "Congelados > Hamburguesas y Rebozados",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/sazonador-maggi-completo-pimienta-180-g-7460123477616",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7460123477616",
+      "producto_referencia": "Sazonador Maggi Completisimo con Pimienta 180 grs",
+      "rubro": "Almacén > Comidas Listas y Caldos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-griego-bebible-yogurisimo-frutilla-900g-7791337010833",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010833",
+      "producto_referencia": "Yogur Griego Bebible Frutilla 900g Yogurisimo",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/garrapinada-arcor-de-mani-bolsa-80-g-7790580195809",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790580195809",
+      "producto_referencia": "Garrapiñada de Maní Arcor 80 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "JSON-LD (Schema.org)",
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/golosinas/90131401-arcor-garrapi%C3%B1ada-x-80g-7790580195809-7790580195809.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790580195809",
+      "producto_referencia": "Garrapiñada de Maní Arcor 80 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/garrapinada-arcor-de-mani-80-gr",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7790580195809",
+      "producto_referencia": "Garrapiñada de Maní Arcor 80 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/acondicionador/15538-dove-aco-bond-intense-repair-x-250-7891150097148.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7891150097148",
+      "producto_referencia": "Acondicionador Bond Intense Repair 250 Ml Dove Acondicionador Dove Bond Intense Repair 250 Ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-griego-yogurisimo-natural-endulzado-300g-7791337010000",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010000",
+      "producto_referencia": "Yogur Griego Yogurísimo Natural Endulzado 300g",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/limpiadores-y-desengrasantes/1003901-lysoform-ba%C3%B1o-doypx-450m-7790520999269-7790520999269.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520999269",
+      "producto_referencia": "Limpiador desinfectante Lysoform baño para hogar 450 ml",
+      "rubro": "Limpieza > Limpieza de Baño",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/golosinas/90127101-mogul-gomitformas-x-50g-moras-7790580131272-7790580131272.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790580131272",
+      "producto_referencia": "Gomitas Moras Mogul 50 Gr",
+      "rubro": "Almacén > Golosinas y Chocolates",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/desodorantes/10957-rexona-deo-aerosol-men-v8-ant-x-250-ml-7791293049595.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791293049595",
+      "producto_referencia": "Desodorante Antitranspirante Aerosol V8 250 Ml Rexona",
+      "rubro": "Perfumería y Cuidado Personal > Desodorantes y Antitranspirantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/yogur-firme-la-serenisima-entero-vainilla-120g-7791337010420",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7791337010420",
+      "producto_referencia": "Yogur Firme Ffs Entero Sabor Vainilla 120 Grs La Serenísima",
+      "rubro": "Frescos y Lácteos > Yogures",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/insecticidas-en-aerosol/3201401-raid-mata-polillas-larvas-aerosol-x390c-7790520025715-7790520025715.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520025715",
+      "producto_referencia": "Insecticida Polillas Aero 360 Ml Raid",
+      "rubro": "Limpieza > Insecticidas y Repelentes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/hamburguesas-veggie-granja-del-sol-quinoa-y-espinaca-420g-4u-7790070036230",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790070036230",
+      "producto_referencia": "Hamburguesas Veggie Granja Del Sol Quinoa Y Espinaca 420g 4u",
+      "rubro": "Congelados > Hamburguesas y Rebozados",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/pan-dulce-bagley-con-frutas-400-g-7790040127319",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790040127319",
+      "producto_referencia": "Pan Dulce Con Frutas Bagley 400 Gr",
+      "rubro": "Panadería y Repostería > Panificados y Budines",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/inicio/4100511-poett-limpliqdesinfectante-x-900m-huellitas-7793253007591-7793253007591.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7793253007591",
+      "producto_referencia": "Limpiador desinfectante Poett Huellitas de Frescura 900 ml",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/gaseosa-seven-up-pet-500-cc",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7791813444381",
+      "producto_referencia": "Gaseosa 7 Up Botella 500mlx1",
+      "rubro": "Bebidas > Gaseosas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/acondicionador/12507001-elvive-acondx-200m-glycolic-cristal-7790033338180-7790033338180.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790033338180",
+      "producto_referencia": "Acondicionador Elvive Glicolic Cristal 200 ml",
+      "rubro": "Perfumería y Cuidado Personal > Cuidado Capilar",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/ceras-para-pisos/901601-ceramicol-autobrillo-x-750c-incoloro-7790520031952-7790520031952.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7790520031952",
+      "producto_referencia": "Autobrillo Ceramicol incoloro en botella 800 ml",
+      "rubro": "Limpieza > Limpiadores de Superficies y Pisos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.maxidescuento.com.ar/alimentos/90038002-knorr-pasta-c-salsa-x-200g-hongos-7794000009523-7794000009523.html",
+      "dominio": "www.maxidescuento.com.ar",
+      "dominio_raiz": "maxidescuento.com.ar",
+      "ean_buscado": "7794000009523",
+      "producto_referencia": "Pasta Hongos X 200 Grs Knorr",
+      "rubro": "Almacén > Pastas Secas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/3011490126-pasta-lista-knorr-hongos-x-200-gr-7794000009523.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7794000009523",
+      "producto_referencia": "Pasta Hongos X 200 Grs Knorr",
+      "rubro": "Almacén > Pastas Secas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.farmaciassanchezantoniolli.com.ar/inicio/15235-cif-desin-de-ambientes-original-aer-x-260-gr-7791290795778.html",
+      "dominio": "www.farmaciassanchezantoniolli.com.ar",
+      "dominio_raiz": "farmaciassanchezantoniolli.com.ar",
+      "ean_buscado": "7791290795778",
+      "producto_referencia": "Aerosol Desinfectante de Ambientes y Superficies Cif Original 360 ml",
+      "rubro": "Limpieza > Desodorantes y Aromatizantes",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "PrestaShop",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://mansosprecios.com.ar/producto/vino-tinto-elementos-syrah-750ml-7790189021035",
+      "dominio": "mansosprecios.com.ar",
+      "dominio_raiz": "mansosprecios.com.ar",
+      "ean_buscado": "7790189021035",
+      "producto_referencia": "Vino Tinto Elementos Syrah 750ml",
+      "rubro": "Bebidas > Vinos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag",
+        "Texto visible HTML"
+      ],
+      "plataforma": "VTEX",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.riversideagency.com.ar/libro.php?ean=9789877189124&t=La+Metamorfosis",
+      "dominio": "www.riversideagency.com.ar",
+      "dominio_raiz": "riversideagency.com.ar",
+      "ean_buscado": "9789877189124",
+      "producto_referencia": "Libro La Metamorfosis",
+      "rubro": "Librería y Papelería > Libros y Revistas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Meta tag"
+      ],
+      "plataforma": "A medida / Otro",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://conocimiento.gruponewsan.com.ar/Base%20de%20Conocimiento/z_FotosCatalogoWhatsapp/Fotos%20de%20Productos/Atma/LCD/BOX%20NOBLEX%2032LC818H/Caracteristicas%20Caja%2032LC818H.doc",
+      "dominio": "conocimiento.gruponewsan.com.ar",
+      "dominio_raiz": "gruponewsan.com.ar",
+      "ean_buscado": "7796962613244",
+      "producto_referencia": "Lcd 32' Noblex 32lc818h-32lc818h-cja",
+      "rubro": "Electro y Tecnología > Audio y Video",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML"
+      ],
+      "plataforma": "A medida / Otro",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://precialo.com.ar/p/fideos-knorr-rigatti-fortificado-500-gr",
+      "dominio": "precialo.com.ar",
+      "dominio_raiz": "precialo.com.ar",
+      "ean_buscado": "7798031155587",
+      "producto_referencia": "Fideos penne rigatti Knorr paquete 500 g",
+      "rubro": "Almacén > Pastas Secas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML",
+        "Script / Variable JS"
+      ],
+      "plataforma": "Next.js / React",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.corazzi.com/en/pulizia-domestica/desiree-farfalla/",
+      "dominio": "www.corazzi.com",
+      "dominio_raiz": "corazzi.com",
+      "ean_buscado": "8006230171161",
+      "producto_referencia": "Enponja Ba¥o Desiree Farfalla Articulo 497",
+      "rubro": "Perfumería y Cuidado Personal > Jabones e Higiene Corporal",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML"
+      ],
+      "plataforma": "WooCommerce",
+      "tiene_precio_visible": false,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.corazzi.com/it/pulizia-domestica/desiree-farfalla/",
+      "dominio": "www.corazzi.com",
+      "dominio_raiz": "corazzi.com",
+      "ean_buscado": "8006230171161",
+      "producto_referencia": "Enponja Ba¥o Desiree Farfalla Articulo 497",
+      "rubro": "Perfumería y Cuidado Personal > Jabones e Higiene Corporal",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Texto visible HTML"
+      ],
+      "plataforma": "WooCommerce",
+      "tiene_precio_visible": false,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://tuzonamarket.com/carabobo/productos/8412598074219",
+      "dominio": "tuzonamarket.com",
+      "dominio_raiz": "tuzonamarket.com",
+      "ean_buscado": "8412598074219",
+      "producto_referencia": "Cerveza Estrella Galicia Rubia 330 Cc",
+      "rubro": "Bebidas > Cervezas",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Script / Variable JS"
+      ],
+      "plataforma": "A medida / Otro",
+      "tiene_precio_visible": false,
+      "http_status": 200,
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    },
+    {
+      "url": "https://www.stardistribution.co.uk/product/gastone-lago-vanilla-party-wafers/",
+      "dominio": "www.stardistribution.co.uk",
+      "dominio_raiz": "stardistribution.co.uk",
+      "ean_buscado": "8004800002433",
+      "producto_referencia": "Galletitas Oblea Sabor Vainilla 250 Grs Lago",
+      "rubro": "Almacén > Galletitas y Bizcochos",
+      "ean_presente_en_html": true,
+      "ubicacion_ean": [
+        "Visible EAN in product detail page",
+        "JSON-LD (Schema.org)",
+        "Texto visible HTML"
+      ],
+      "plataforma": "WooCommerce",
+      "tiene_precio_visible": true,
+      "http_status": 200,
+      "eans_asociados": [
+        "8004800002433"
+      ],
+      "relaciones_ean": [
+        {
+          "ean": "8004800002433",
+          "producto": "Galletitas Oblea Sabor Vainilla 250 Grs Lago",
+          "rubro": "Almacén > Galletitas y Bizcochos",
+          "evidencia": {
+            "valid": true,
+            "locations": [
+              "Visible EAN in product detail page"
+            ],
+            "confidence": "medium",
+            "method": "product_page_visible_ean"
+          }
+        }
+      ],
+      "evidencia_ean": {
+        "8004800002433": {
+          "method": "product_page_visible_ean",
+          "confidence": "medium"
+        }
+      },
+      "clasificacion": "UNKNOWN",
+      "motivo_clasificacion": "Clasificación comercial no concluyente; pendiente de reintento"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+name: Auditoria historica de mercados (solo lectura)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ops/auditoria_historica_mercados.py"
+      - "ops/auditoria_calidad_productos.py"
+      - "core/validacion_producto.py"
+      - "tests/test_historical_market_audit.py"
+      - "tests/test_product_quality_audit.py"
+      - ".github/workflows/auditoria_mercados.yml"
+
+concurrency:
+  group: pipeline-no-vtex-cloud-v2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  auditoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restaurar SQLite del ultimo pipeline
+        uses: actions/cache/restore@v4
+        with:
+          path: scrapers_generados/datos_*.db
+          key: auditoria-no-guardar-${{ github.run_id }}
+          restore-keys: |
+            scrapers-db-
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar pruebas
+        run: python -m unittest discover -s tests -v
+
+      - name: Auditar URLs, SQLite y Supabase (solo lectura)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python ops/auditoria_historica_mercados.py --output audit_output
+
+      - name: Auditar calidad histórica del catálogo (solo lectura)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python ops/auditoria_calidad_productos.py --output product_quality_audit
+
+      - name: Publicar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-catalogo-calidad-${{ github.run_number }}
+          path: |
+            audit_output/
+            product_quality_audit/
+          if-no-files-found: ignore
+          retention-days: 90

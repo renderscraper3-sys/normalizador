@@ -1,0 +1,201 @@
+import hashlib
+import json
+import re
+from typing import Any, Dict, List, Tuple
+
+from config import MEMORIA_PATRONES_FILE
+from core.gemini_pool import consultar_gemini_con_pool
+from core.memoria_evolutiva import LOCK_ESTADO, _leer_o_hidratar_json
+from generador.radiografia import cargar_sensores_evolutivos
+
+DEFAULT_MEMORIA: Dict[str, Any] = {
+    "version": 3,
+    "total_exitos": 0,
+    "plataformas": {},
+    "patrones_globales": [],
+    "anti_patrones": {},
+    "reglas_evolutivas_globales": [],
+    "errores_recurrentes": [],
+}
+
+REGLAS_SCRAPER_PROMPT = """
+Eres un ingeniero senior de Web Scraping en Python. Genera un scraper completo, rápido, profundo y anti-trampas para esta tienda NO-VTEX.
+
+REGLAS OBLIGATORIAS:
+1. Librerías permitidas: `requests`, `bs4` (BeautifulSoup), `sqlite3`, `re`, `json`, `time`, `datetime` (`datetime.now(timezone.utc).isoformat()`), `urllib.parse`, `argparse`, `collections`.
+2. Implementar `def extraer_producto(url: str, html: str) -> list[dict] | dict | None:` devolviendo un dict o una LISTA de dicts (si la ficha tiene múltiples variantes/tonos/presentaciones con distintos EAN en JSON-LD `hasVariant`/`offers`, `__NEXT_DATA__` o estado JS). Cada variante debe tener:
+   - `ean`: string numérico REAL extraído del HTML/JSON-LD/meta de la tienda y válido por GS1 Módulo 10 (8, 12, 13 o 14 dígitos). Excluir balanza/internos (EAN-13 que empiece con 20..29, o EAN-8/12 que empiece con 2). Conservar ISBN (`978`/`979`). PROHIBIDO calcular o fabricar EANs sintéticos a partir de IDs/SKUs; si el producto no trae EAN real en la página, devolver `None`.
+   - `nombre`: nombre limpio del producto (incluyendo variante/tono/gramaje si hay varias).
+   - `marca`: marca real (JSON-LD, meta, `.brand`, especificaciones). PROHIBIDO inventar `'Genérica'` o `'Sin Marca'`; si falta marca real, devolver `None`.
+   - `cat1`: categoría principal real. PROHIBIDO usar `'Inicio'`, `'Home'`, `'Tienda'`, `'Productos'`, `'Catálogo'`, `'Otros'`, `'General'`; si no hay categoría real, devolver `None`.
+   - `cat2`: subcategoría real; si la tienda solo tiene 1 nivel de categoría, repetir `cat1` en `cat2` (nunca dejar `cat2` vacío).
+   - Opcionales: `precio` (float), `url` (str).
+   - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
+3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
+   - No te limites a la categoría de `url_muestra_1`: sembrar `todas_urls_muestra_conocidas` al frente (`appendleft`), y al final (`append`) agregar URLs de `sitemaps` (`<loc>`) más enlaces de categorías, subcategorías y marcas del menú/navegación del dominio.
+   - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.
+4. SITEMAPS Y PAGINACIÓN:
+   - En URLs `.xml` o contenido `<?xml`/`<urlset`/`<sitemapindex`, extraer `<loc>` con `re.findall(r'<loc>\\s*(https?://[^<\\s]+)\\s*</loc>', resp.text, re.I)`, nunca con `html.parser`.
+   - `normalizar_url(u)` eliminando `#` y params basura (`utm_*`, `fbclid`, `gclid`, `orderby`, `order`, `dir`, `sort`, `limit`, `view`, `mode`, `filter*`, `filtro*`, `color`, `talle`, `size`, `min_price`, `max_price`), conservando solo estructurales (`p`, `page`, `pagina`, `offset`, `start`, `id`, `Pr`, `sku`, `categoria`).
+   - Limitar paginación <= 400 y tope 100.000 URLs. Sembrar fichas/muestras al frente (`appendleft`) y navegación/sitemaps al final (`append`).
+5. VELOCIDAD AIMD:
+   - Con `--max-productos > 0`: `delay = 0.20` y cortar al llegar a `max_productos`.
+   - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
+6. SQLITE Y CLI:
+   - Soportar `--max-productos` (int, default `0`) y `--db` (str, default `"datos_{slug}.db"`).
+   - Tablas: `productos (ean TEXT PRIMARY KEY, nombre TEXT, marca TEXT, cat1 TEXT, cat2 TEXT, precio REAL, url TEXT, scraped_at TEXT)` y `urls_visitadas (url TEXT PRIMARY KEY)`.
+   - Imprimir `[PROGRESO] Visitadas: X | Guardadas: Y | Cola: Z | Delay: {delay}s` con `flush=True`.
+7. SINTAXIS PYTHON ESTRICTA:
+   - PROHIBIDO usar el operador walrus (`:=`) o asignaciones encadenadas como `x += t = 1`. Usa siempre incrementos simples en una línea (`visitadas += 1`).
+
+
+REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
+8. La cola debe implementar prioridad REAL: sembrar URLs de muestra con appendleft() y descubrimientos/paginación con append(). Deben ser llamadas ejecutables, no comentarios.
+9. Justificar selectores con evidencias de radiografía. Priorizar Product/Offer/brand/gtin en JSON-LD, meta itemprop, data-* y nodos cercanos al EAN. No asumir estructuras por plataforma.
+10. Si el EAN de referencia aparece en el HTML de la ficha, extraer ese producto; no devolver un producto genérico de una grilla.
+11. Buscar marca en JSON-LD, meta/itemprop, nodo explícito o especificaciones. No inferirla del nombre sin evidencia.
+12. Obtener categorías de breadcrumbs/navegación del producto, no del menú global. Repetir cat1 en cat2 solo si hay evidencia de un único nivel.
+13. Respetar --db literalmente, crear las tablas necesarias y comprobar que el EAN esperado queda guardado.
+14. Reutilizar requests.Session(), timeouts, reintentos con backoff para 429/5xx y cierre ordenado. No paralelizar sin límite dentro de una tienda.
+15. Si la memoria registra una causa recurrente, explicar en ===ANALISIS=== qué decisión concreta la previene; no repetir una solución fallida sin hipótesis nueva.
+16. VALIDACIÓN SEMÁNTICA DE CADA FILA: nunca mapear el nombre del comercio, su ciudad, dominio, encabezado, footer o plataforma (PrestaShop, Shopify, WooCommerce, Tienda Nube, Magento, VTEX, etc.) a `marca`. La marca solo se extrae de evidencia de producto (Product.brand, fabricante, meta/itemprop o bloque de especificaciones). Si no existe evidencia explícita, devolver None.
+17. `cat1` y `cat2` deben ser categorías del producto y formar una jerarquía real. PROHIBIDO extraer `Marcas`, menús, filtros, breadcrumbs globales, títulos del sitio, EAN/GTIN o el nombre del producto como categoría. No emparejar categorías hermanas (ej. Aceites > Sal). Si no se puede demostrar la relación padre-hijo, devolver None y no guardar esa fila.
+18. Antes de insertar en SQLite, validar cada dict/list item de forma independiente: EAN GS1, nombre comercial, marca real, cat1 y cat2 coherentes. Rechazar la fila completa ante cualquier campo desplazado o dudoso; nunca completar campos con valores de otra columna ni inventarlos.
+
+FORMATO DE RESPUESTA OBLIGATORIO:
+===ESTRATEGIA===
+(1 línea)
+===ANALISIS===
+(2-3 líneas)
+===CODIGO===
+(Código Python completo y válido, sin bloques ```)
+"""
+
+
+def cargar_memoria_patrones() -> Dict[str, Any]:
+    with LOCK_ESTADO:
+        return _leer_o_hidratar_json(MEMORIA_PATRONES_FILE, "memoria_patrones", DEFAULT_MEMORIA)
+
+
+def construir_contexto_memoria_compacto(plataforma: str) -> str:
+    memoria = cargar_memoria_patrones()
+    sensores = cargar_sensores_evolutivos()
+    plat_key = (plataforma or "Desconocida").strip()
+    bloques: List[str] = []
+
+    patrones_plat = memoria.get("plataformas", {}).get(plat_key, {}).get("patrones", []) or []
+    patrones_globales = memoria.get("patrones_globales", []) or []
+    patrones = (patrones_plat[:4] + patrones_globales[:2])[:6]
+    if patrones:
+        resumen = []
+        for i, patron in enumerate(patrones, 1):
+            if not isinstance(patron, dict):
+                resumen.append(f"#{i} regla global={str(patron)[:500]}")
+                continue
+            selectores = patron.get("selectores_css") or []
+            resumen.append(
+                f"#{i} dominio={patron.get('dominio_origen', '?')} score={patron.get('score', '?')} "
+                f"fuentes={patron.get('fuentes_datos', [])} selectores={selectores[:8]}\n"
+                f"{str(patron.get('snippet_extractor', ''))[:650]}"
+            )
+        bloques.append("PATRONES VALIDADOS (referencias, no copiar a ciegas):\n" + "\n---\n".join(resumen))
+
+    evitar = (
+        (memoria.get("anti_patrones", {}).get(plat_key, []) or [])[-6:]
+        + (memoria.get("anti_patrones", {}).get("GENERAL", []) or [])[-5:]
+        + (memoria.get("reglas_evolutivas_globales", []) or [])[-6:]
+    )
+    if evitar:
+        bloques.append("REGLAS APRENDIDAS QUE DEBEN APLICARSE:\n" + "\n".join(f"- {r}" for r in dict.fromkeys(evitar)))
+
+    errores = [
+        e for e in (memoria.get("errores_recurrentes") or [])
+        if isinstance(e, dict) and e.get("plataforma") in (plat_key, "GENERAL")
+    ]
+    errores.sort(key=lambda e: (int(e.get("veces", 0)), str(e.get("ultima_vez", ""))), reverse=True)
+    if errores:
+        lineas = [
+            f"- {e.get('error_key')} x{e.get('veces', 1)}; detalle={str(e.get('detalle', ''))[:180]}; "
+            f"prevención={str(e.get('prevencion', ''))[:220]}"
+            for e in errores[:6]
+        ]
+        bloques.append("ERRORES RECURRENTES: prevení estos fallos y no repitas reparaciones fallidas:\n" + "\n".join(lineas))
+
+    basura = sensores.get("params_basura_globales", []) or []
+    if basura:
+        bloques.append("PARAMS TRAMPA APRENDIDOS: " + ", ".join(basura[:35]))
+
+    presupuesto = sensores.get("presupuesto_caracteres", {}) or {}
+    pesos = sensores.get("keywords_nodos", {}) or {}
+    meta = sensores.get("keywords_meta", {}) or {}
+    bread = sensores.get("keywords_breadcrumbs", {}) or {}
+    bloques.append("SENSORES EVOLUTIVOS: " + json.dumps({
+        "presupuesto": presupuesto,
+        "keywords_nodos_top": sorted(pesos.items(), key=lambda x: x[1], reverse=True)[:12],
+        "keywords_meta_top": sorted(meta.items(), key=lambda x: x[1], reverse=True)[:8],
+        "keywords_breadcrumbs_top": sorted(bread.items(), key=lambda x: x[1], reverse=True)[:8],
+        "fuentes_exitosas": sensores.get("fuentes_exitosas_por_plataforma", {}).get(plat_key, {}),
+    }, ensure_ascii=False, separators=(",", ":")))
+    return "\n\n".join(bloques)[:9000]
+
+def parsear_respuesta_delimitada(texto_raw: str) -> Tuple[str, str, str]:
+    m_est = re.search(r"===ESTRATEGIA===\s*(.*?)\s*===ANALISIS===", texto_raw, flags=re.DOTALL)
+    m_ana = re.search(r"===ANALISIS===\s*(.*?)\s*===CODIGO===", texto_raw, flags=re.DOTALL)
+    m_cod = re.search(r"===CODIGO===\s*(.*?)(?:\n===FIN===|\Z)", texto_raw, flags=re.DOTALL)
+
+    estrategia = m_est.group(1).strip() if m_est else "Crawling AIMD + Anti-Facetas + JSON-LD/HTML"
+    analisis = m_ana.group(1).strip() if m_ana else "Extracción de 5 campos con validación GS1"
+    codigo_raw = m_cod.group(1).strip() if m_cod else texto_raw.strip()
+
+    if "```" in codigo_raw:
+        bloques = re.findall(r"```(?:python)?\n(.*?)```", codigo_raw, flags=re.DOTALL | re.IGNORECASE)
+        if bloques:
+            codigo_raw = bloques[0].strip()
+        else:
+            codigo_raw = re.sub(r"^```[a-zA-Z]*\n", "", codigo_raw)
+            codigo_raw = re.sub(r"\n```$", "", codigo_raw).strip()
+
+    lineas = codigo_raw.replace("\t", "    ").splitlines()
+    while lineas and not re.match(
+        r"^\s*(?:from\s+\S+\s+import|import\s+|def\s+|class\s+|#)", lineas[0]
+    ):
+        lineas.pop(0)
+
+    codigo_limpio = "\n".join(lineas).strip()
+    return estrategia, analisis, (codigo_limpio + "\n" if codigo_limpio else "")
+
+
+def generar_codigo_scraper(
+    radiografia: Dict[str, Any],
+    feedback_error: str = "",
+) -> Tuple[str, str, str, str]:
+    ctx_mem = construir_contexto_memoria_compacto(str(radiografia.get("plataforma_detectada", "")))
+    partes = [REGLAS_SCRAPER_PROMPT]
+    if ctx_mem:
+        partes.append(ctx_mem)
+    partes.append(f"RADIOGRAFIA:\n{json.dumps(radiografia, ensure_ascii=False, separators=(',', ':'))}")
+    if feedback_error:
+        partes.append(
+            "CORRECCIÓN SOBRE FALLO ANTERIOR (debe lograr >=10 productos válidos con --max-productos 10):\n"
+            f"{feedback_error}"
+        )
+
+    prompt = "\n\n".join(partes)
+    # La caché depende del prompt completo: los cambios de memoria/radiografía la invalidan.
+    huella_prompt = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+    clave_cache = "" if feedback_error else (
+        f"gen:{radiografia.get('dominio')}:{radiografia.get('ean_esperado_muestra_1')}:{huella_prompt}"
+    )
+
+    texto_resp, modelo_usado = consultar_gemini_con_pool(
+        prompt=prompt,
+        clave_cache=clave_cache,
+        ttl_cache_seg=900,
+        log_fn=lambda m: print(f"     -> {m}", flush=True),
+    )
+    estrategia, analisis, codigo = parsear_respuesta_delimitada(texto_resp)
+    try:
+        compile(codigo, "<scraper_generado>", "exec")
+    except SyntaxError as se:
+        raise ValueError(f"SyntaxError en código generado (línea {se.lineno}): {se.msg}") from se
+    return estrategia, analisis, codigo, modelo_usado

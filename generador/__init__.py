@@ -1,0 +1,1 @@
+# Paquete modular para triaje, radiografía, generación y validación de scrapers NO-VTEX

@@ -1,0 +1,262 @@
+import io
+import json
+import os
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import memoria_evolutiva, procesos, scraper_runner
+from core.scraper_telemetria import (
+    cargar_evidencias_html,
+    evaluar_rendimiento_intento,
+    reiniciar_historial_urls_para_corrida,
+)
+from supervisor.auditor_vivo import diagnosticar_terminales
+from supervisor.reparador import probar_extractor_con_evidencia
+
+
+class ScraperObservabilityTests(unittest.TestCase):
+    def test_empty_completed_crawl_is_detected_even_with_historical_products(self):
+        estado = {
+            "status": "completed",
+            "exit_code": 0,
+            "db_inicio": {"productos": 12, "urls_visitadas": 100},
+            "db_fin": {"productos": 12, "urls_visitadas": 190},
+            "http": {"requests": 95, "http_2xx": 92, "http_4xx": 3},
+            "progreso_scraper": {"guardadas": 0, "visitadas": 90},
+        }
+        resultado = evaluar_rendimiento_intento(estado)
+        self.assertEqual(resultado["productos_delta"], 0)
+        self.assertEqual(resultado["urls_delta"], 90)
+        self.assertEqual(resultado["anomalia"], "COMPLETED_WITHOUT_PRODUCTS")
+
+    def test_positive_extractor_counter_prevents_false_zero_product_alarm(self):
+        estado = {
+            "status": "completed",
+            "exit_code": 0,
+            "db_inicio": {"productos": 12, "urls_visitadas": 100},
+            "db_fin": {"productos": 12, "urls_visitadas": 190},
+            "http": {"requests": 95},
+            "progreso_scraper": {"guardadas": 17, "visitadas": 90},
+        }
+        resultado = evaluar_rendimiento_intento(estado)
+        self.assertEqual(resultado["anomalia"], "")
+
+    def test_intentional_supervisor_interruption_is_not_extraction_failure(self):
+        estado = {
+            "status": "interrupted",
+            "exit_code": 143,
+            "db_inicio": {"productos": 5, "urls_visitadas": 30},
+            "db_fin": {"productos": 5, "urls_visitadas": 30},
+            "http": {"requests": 0},
+            "error": "SIGTERM from supervisor",
+        }
+        resultado = evaluar_rendimiento_intento(estado)
+        self.assertEqual(resultado["anomalia"], "")
+
+    def test_runtime_http_failure_is_classified(self):
+        estado = {
+            "status": "failed",
+            "exit_code": 1,
+            "db_inicio": {"productos": 0, "urls_visitadas": 0},
+            "db_fin": {"productos": 0, "urls_visitadas": 2},
+            "http": {"requests": 3, "http_403": 3},
+        }
+        self.assertEqual(evaluar_rendimiento_intento(estado)["anomalia"], "SCRAPER_EXIT_ERROR")
+
+    def test_visited_history_reset_preserves_existing_products(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "datos_store.db")
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE productos (ean TEXT PRIMARY KEY, nombre TEXT)")
+            conn.execute("INSERT INTO productos VALUES ('4006381333931', 'Producto')")
+            conn.execute("CREATE TABLE urls_visitadas (url TEXT PRIMARY KEY)")
+            conn.executemany(
+                "INSERT INTO urls_visitadas VALUES (?)",
+                [("https://store.example.com.ar/cat/a",), ("https://store.example.com.ar/p/a",)],
+            )
+            conn.commit()
+            conn.close()
+
+            eliminadas = reiniciar_historial_urls_para_corrida(db)
+
+            conn = sqlite3.connect(db)
+            productos = conn.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
+            visitadas = conn.execute("SELECT COUNT(*) FROM urls_visitadas").fetchone()[0]
+            conn.close()
+            self.assertEqual(eliminadas, 2)
+            self.assertEqual(productos, 1)
+            self.assertEqual(visitadas, 0)
+
+    def test_html_evidence_loader_reads_saved_product_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            intento = Path(tmp) / "telemetria_scrapers" / "run-123" / "store_example_com_ar" / "try-1"
+            intento.mkdir(parents=True)
+            (intento / "pagina_01.html").write_text(
+                "<html><body><h1>Producto real</h1></body></html>",
+                encoding="utf-8",
+            )
+            estado = {
+                "domain": "store.example.com.ar",
+                "attempt_id": "try-1",
+                "started_at": "2026-12-16T00:00:00+00:00",
+                "status": "completed",
+                "snapshots": [{
+                    "file": "pagina_01.html",
+                    "url": "https://store.example.com.ar/producto/1",
+                    "http_status": 200,
+                    "content_type": "text/html",
+                    "product_candidate": True,
+                    "product_jsonld": 1,
+                }],
+            }
+            (intento / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_RUN_ID": "run-123"}):
+                evidencia = cargar_evidencias_html(
+                    "store.example.com.ar",
+                    base_dir=tmp,
+                    max_archivos=2,
+                    solo_candidatas_producto=True,
+                )
+            self.assertEqual(len(evidencia), 1)
+            self.assertIn("Producto real", evidencia[0]["html"])
+            self.assertTrue(evidencia[0]["product_candidate"])
+
+    def test_parser_smoke_test_requires_a_real_valid_product(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scraper = os.path.join(tmp, "scraper_store.py")
+            with open(scraper, "w", encoding="utf-8") as f:
+                f.write(
+                    "def extraer_producto(url, html):\n"
+                    "    return {'ean': '4006381333931', 'nombre': 'Auriculares Bluetooth Modelo X', "
+                    "'marca': 'Sony', 'cat1': 'Electrónica', 'cat2': 'Audio', 'url': url}\n"
+                )
+            evidencia = [{
+                "url": "https://store.example.com.ar/producto/auriculares",
+                "html": "<html><h1>Auriculares Bluetooth Modelo X</h1></html>",
+                "product_candidate": True,
+            }]
+            resultado = probar_extractor_con_evidencia(
+                scraper,
+                "store.example.com.ar",
+                evidencia,
+            )
+            self.assertTrue(resultado["evaluado"])
+            self.assertTrue(resultado["ok"])
+            self.assertEqual(resultado["productos_validos"], 1)
+
+    def test_auditor_detects_completed_scraper_absent_from_active_pid_map(self):
+        estado = {
+            "domain": "store.example.com.ar",
+            "attempt_id": "try-123",
+            "status": "completed",
+            "exit_code": 0,
+            "db_inicio": {"productos": 8, "urls_visitadas": 20},
+            "db_fin": {"productos": 8, "urls_visitadas": 100},
+            "http": {"requests": 88, "http_2xx": 86, "http_403": 2},
+            "progreso_scraper": {"guardadas": 0, "visitadas": 80},
+        }
+        stats = {
+            "existe": True,
+            "total": 8,
+            "visitadas": 100,
+            "segundos_sin_escribir": 1,
+            "marcas_genericas": 0,
+        }
+        with patch("supervisor.auditor_vivo.ultimo_estado_por_dominio", return_value={
+            "store.example.com.ar": estado
+        }), patch("supervisor.auditor_vivo.inspeccionar_db_solo_lectura", return_value=stats):
+            reporte = diagnosticar_terminales({}, {})
+        self.assertEqual(len(reporte), 1)
+        self.assertIn("COMPLETED_WITHOUT_PRODUCTS", reporte[0]["anomalia"])
+        self.assertEqual(reporte[0]["attempt_id"], "try-123")
+
+    def test_quarantine_is_persisted_and_removes_store_from_execution_queue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "progreso.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "scrapers_validados": ["store.example.com.ar"],
+                    "cola_ejecucion": ["store.example.com.ar", "other.example.com.ar"],
+                    "scrapers_cuarentena": {},
+                }, f)
+            with patch.object(memoria_evolutiva, "PROGRESO_FILE", path), \
+                 patch.object(memoria_evolutiva, "sincronizar_aprendizaje_desde_cloud"), \
+                 patch.object(memoria_evolutiva, "guardar_estado_cloud"):
+                registro = memoria_evolutiva.marcar_scraper_en_cuarentena(
+                    "www.store.example.com.ar",
+                    "Dos reparaciones fallidas",
+                    {"productos_delta": 0},
+                )
+                progreso = memoria_evolutiva.cargar_progreso()
+            self.assertEqual(registro["motivo"], "Dos reparaciones fallidas")
+            self.assertEqual(progreso["cola_ejecucion"], ["other.example.com.ar"])
+            self.assertIn("store.example.com.ar", progreso["scrapers_cuarentena"])
+
+    def test_repair_failures_are_persisted_across_attempts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "progreso.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"scrapers_cuarentena": {}, "scrapers_reparaciones": {}}, f)
+            with patch.object(memoria_evolutiva, "PROGRESO_FILE", path):
+                with patch.object(memoria_evolutiva, "sincronizar_aprendizaje_desde_cloud"):
+                    with patch.object(memoria_evolutiva, "guardar_estado_cloud"):
+                        primero = memoria_evolutiva.registrar_resultado_reparacion_scraper(
+                            "store.example.com.ar", "SIN_PARCHE", "attempt-1", "Gemini no propuso código"
+                        )
+                        segundo = memoria_evolutiva.registrar_resultado_reparacion_scraper(
+                            "store.example.com.ar", "SIN_PARCHE", "attempt-2", "El segundo parche tampoco fue válido"
+                        )
+            self.assertEqual(primero["fallos_consecutivos"], 1)
+            self.assertFalse(primero["cuarentena_recomendada"])
+            self.assertEqual(segundo["fallos_consecutivos"], 2)
+            self.assertTrue(segundo["cuarentena_recomendada"])
+
+    def test_runner_captures_guardadas_from_scraper_progress_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_dir = scraper_runner._DIR
+            old_estado = dict(scraper_runner.ESTADO)
+            scraper_runner._DIR = Path(tmp)
+            scraper_runner.ESTADO.clear()
+            salida = io.StringIO()
+            try:
+                capturador = scraper_runner._CapturadorProgreso(salida)
+                capturador.write("[PROGRESO] Visitadas: 82 | Guardadas: 11 | Cola: 9\n")
+                self.assertEqual(scraper_runner.ESTADO["progreso_scraper"]["visitadas"], 82)
+                self.assertEqual(scraper_runner.ESTADO["progreso_scraper"]["guardadas"], 11)
+                self.assertIn("Guardadas: 11", salida.getvalue())
+            finally:
+                scraper_runner._DIR = old_dir
+                scraper_runner.ESTADO.clear()
+                scraper_runner.ESTADO.update(old_estado)
+
+    def test_queue_seed_does_not_requeue_quarantined_store(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scraper = os.path.join(tmp, "scraper_store_example_com_ar.py")
+            with open(scraper, "w", encoding="utf-8") as f:
+                f.write("# validated scraper\n")
+            progreso = {
+                "scrapers_validados": ["store.example.com.ar"],
+                "cola_ejecucion": [],
+                "saltados": [],
+                "descartados_triaje": [],
+                "scrapers_cuarentena": {
+                    "store.example.com.ar": {"motivo": "no extrae productos"}
+                },
+            }
+            with patch("core.procesos.OUT_DIR", tmp), \
+                 patch("core.procesos.cargar_progreso", return_value=progreso), \
+                 patch("core.procesos.guardar_progreso") as guardar, \
+                 patch("core.procesos.obtener_scrapers_activos", return_value={}), \
+                 patch("core.procesos.cargar_mapa_mercados", return_value={"schema_version": 1, "dominios": {}}):
+                resultado = procesos.encolar_scrapers_validados_pendientes()
+            self.assertEqual(resultado["en_cuarentena"], 1)
+            self.assertEqual(resultado["encolados"], 0)
+            self.assertEqual(progreso["cola_ejecucion"], [])
+            guardar.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

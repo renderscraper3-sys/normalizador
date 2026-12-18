@@ -1,0 +1,45 @@
+name: Test Scraper y Normalizador Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      url_objetivo:
+        description: "URL de prueba para verificar acceso desde IP de GitHub"
+        required: false
+        default: "https://httpbin.org/get"
+        type: string
+      max_items:
+        description: "Cantidad máxima de ítems de prueba"
+        required: false
+        default: "5"
+        type: string
+
+jobs:
+  ejecutar-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar pipeline de prueba
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TEST_CHAT_ID: ${{ secrets.TELEGRAM_TEST_CHAT_ID }}
+          URL_OBJETIVO: ${{ github.event.inputs.url_objetivo }}
+          MAX_ITEMS: ${{ github.event.inputs.max_items }}
+        run: python test_cloud_pipeline.py
