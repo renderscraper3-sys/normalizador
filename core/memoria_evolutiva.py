@@ -420,8 +420,22 @@ def _es_fallo_reintentable_por_mejora(detalle: object) -> bool:
 
 def _reabrir_fallos_recuperables(progreso: Dict[str, Any]) -> list[str]:
     """Reabre una sola vez cuarentenas causadas por cuota temporal o cola incompleta."""
-    fallos = progreso.setdefault("generacion_fallida", {})
-    cuarentena = progreso.setdefault("scrapers_cuarentena", {})
+    fallos = progreso.get("generacion_fallida")
+    if not isinstance(fallos, dict):
+        fallos = {}
+        progreso["generacion_fallida"] = fallos
+    cuarentena = progreso.get("scrapers_cuarentena")
+    if not isinstance(cuarentena, dict):
+        cuarentena = {}
+        progreso["scrapers_cuarentena"] = cuarentena
+    validados = {
+        str(d).strip().lower().removeprefix("www.")
+        for d in progreso.get("scrapers_validados", [])
+    }
+    descartados = {
+        str(d).strip().lower().removeprefix("www.")
+        for d in progreso.get("descartados_triaje", [])
+    }
     reabiertos: list[str] = []
 
     for dominio, registro in list(fallos.items()):
@@ -444,7 +458,7 @@ def _reabrir_fallos_recuperables(progreso: Dict[str, Any]) -> list[str]:
         ):
             continue
         host = str(dominio or "").strip().lower().removeprefix("www.")
-        if not host:
+        if not host or host in validados or host in descartados:
             continue
         cuarentena.pop(dominio, None)
         fallos[host] = {
