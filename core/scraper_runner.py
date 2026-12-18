@@ -405,6 +405,16 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._aceptadas += 1
         _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
 
+    def popleft(self):
+        item = super().popleft()
+        _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=len(self))
+        return item
+
+    def pop(self):
+        item = super().pop()
+        _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=len(self))
+        return item
+
     def extend(self, iterable):
         for item in iterable:
             self.append(item)
