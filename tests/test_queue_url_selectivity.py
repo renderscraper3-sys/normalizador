@@ -55,6 +55,22 @@ class SelectiveUrlQueueTests(unittest.TestCase):
         self.assertFalse(queue.resumen_control()["es_cola_urls"])
         self.assertEqual(queue.resumen_control()["pendientes"], 0)
 
+    def test_mixed_deque_counts_only_urls_for_the_scraper_host(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 1),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.extend([
+                "https://cdn.example.net/a",
+                "https://cdn.example.net/b",
+            ])
+            queue.append("https://store.example.com/product/1")
+            queue.append("https://store.example.com/product/2")
+        self.assertEqual(len(queue), 3)
+        self.assertEqual(queue.resumen_control()["pendientes"], 1)
+        self.assertEqual(queue.resumen_control()["descartadas_por_limite"], 1)
+
     def test_short_p_route_is_ambiguous_unless_it_has_product_identifier(self):
         self.assertEqual(
             scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),
