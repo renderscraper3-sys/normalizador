@@ -71,6 +71,48 @@ class EvolutionLearningTests(unittest.TestCase):
         self.assertEqual(firma_1["id"], firma_2["id"])
         self.assertIn("asset:wp-content", firma_1["senales"])
 
+    def test_similar_infrastructure_patterns_are_retrieved_across_platforms(self):
+        memoria = {
+            "version": 3,
+            "plataformas": {},
+            "infraestructuras": {
+                "shop-theme-fingerprint": {
+                    "exitos": 2,
+                    "senales": [
+                        "jsonld:product", "itemprop:brand", "class:product-detail",
+                        "asset:shopify",
+                    ],
+                    "patrones": [{
+                        "dominio_origen": "shop.example",
+                        "estrategia": "JSON-LD Product.brand",
+                        "score": 110,
+                        "infraestructura_id": "shop-theme-fingerprint",
+                    }],
+                }
+            },
+            "patrones_globales": [],
+            "anti_patrones": {},
+            "reglas_evolutivas_globales": [],
+            "errores_recurrentes": [],
+        }
+        huella_actual = {
+            "id": "prestashop-theme-fingerprint",
+            "senales": [
+                "jsonld:product", "itemprop:brand", "class:product-detail",
+                "data:product-id",
+            ],
+            "confianza": "media",
+        }
+        with (
+            patch("generador.sintetizador.cargar_memoria_patrones", return_value=memoria),
+            patch("generador.sintetizador.cargar_sensores_evolutivos", return_value={}),
+        ):
+            contexto = construir_contexto_memoria_compacto("PrestaShop", {
+                "huella_infraestructura": huella_actual
+            })
+        self.assertIn("shop.example", contexto)
+        self.assertIn("compatibilidad_infraestructura=0.6", contexto)
+
     def test_infrastructure_patterns_merge_across_platforms(self):
         merged = _fusionar_memorias(
             {"infraestructuras": {"abc": {"exitos": 1, "senales": ["itemprop:brand"], "patrones": []}}},
