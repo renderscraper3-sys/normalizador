@@ -78,6 +78,37 @@ class SelectiveUrlQueueTests(unittest.TestCase):
         self.assertEqual(queue.resumen_control()["pendientes"], 1)
         self.assertEqual(queue.resumen_control()["descartadas_por_limite"], 1)
 
+    def test_pending_counter_tracks_enqueue_dequeue_eviction_and_clear(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/product/two")
+            self.assertEqual(queue._cantidad_urls(), 2)
+            queue.popleft()
+            self.assertEqual(queue._cantidad_urls(), 1)
+            queue.appendleft("https://store.example.com/product/three")
+            self.assertEqual(queue._cantidad_urls(), 2)
+            queue.appendleft("https://store.example.com/product/four")
+            self.assertEqual(queue._cantidad_urls(), 2)
+            queue.pop()
+            self.assertEqual(queue._cantidad_urls(), 1)
+            queue.clear()
+            self.assertEqual(queue._cantidad_urls(), 0)
+
+    def test_pending_counter_does_not_scan_the_deque(self):
+        with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/product/one")
+            with patch.object(
+                queue,
+                "_es_host_permitido",
+                side_effect=AssertionError("pending counter must be O(1)"),
+            ):
+                self.assertEqual(queue._cantidad_urls(), 1)
+
     def test_short_p_route_is_ambiguous_unless_it_has_product_identifier(self):
         self.assertEqual(
             scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),
