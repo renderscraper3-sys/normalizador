@@ -194,9 +194,10 @@ class GeminiPoolResilienceTests(unittest.TestCase):
             "GEMINI_API_KEY": "key-one",
             "GEMINI_API_KEY_2": "key-two",
             "GEMINI_API_KEY_3": "key-three",
-        }, clear=True), \\
-             patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), \\
-             patch.object(gemini_pool, "_llamar_sync", side_effect=fake_call):
+        }, clear=True):
+            with patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), patch.object(
+                gemini_pool, "_llamar_sync", side_effect=fake_call
+            ):
             with self.assertRaises(RuntimeError):
                 gemini_pool.consultar_gemini_con_pool(
                     "prompt-budget", motivo="generacion_inicial"
