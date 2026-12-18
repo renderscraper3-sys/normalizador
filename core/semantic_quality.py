@@ -65,6 +65,15 @@ def _nombre_marca(valor: Any) -> str:
     return str(valor or "").strip()
 
 
+def _texto_categoria(valor: Any) -> str:
+    if isinstance(valor, dict):
+        return str(valor.get("name") or valor.get("value") or "").strip()
+    if isinstance(valor, list):
+        partes = [_texto_categoria(x) for x in valor]
+        return " > ".join(x for x in partes if x)
+    return str(valor or "").strip()
+
+
 def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
     """Extrae señales de la ficha de producto; deliberadamente no usa menús globales."""
     soup = BeautifulSoup(str(html or ""), "html.parser")
@@ -78,9 +87,7 @@ def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
         for item in _recorrer_json(data):
             if _tipo_producto(item):
                 brand = _nombre_marca(item.get("brand") or item.get("manufacturer"))
-                category = item.get("category")
-                if isinstance(category, list):
-                    category = " > ".join(str(x) for x in category if x)
+                category = _texto_categoria(item.get("category"))
                 productos.append({
                     "name": str(item.get("name") or "")[:180],
                     "brand": brand[:100],
@@ -88,12 +95,38 @@ def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
                     "gtin": str(item.get("gtin13") or item.get("gtin") or item.get("gtin14") or "")[:20],
                 })
 
+    # Product microdata es frecuente en PrestaShop y complementa JSON-LD.
+    for scope in soup.select('[itemscope][itemtype*="Product" i]')[:8]:
+        def microdato(propiedad: str) -> str:
+            nodo = scope.select_one(f'[itemprop="{propiedad}"]')
+            if nodo is None:
+                return ""
+            return str(nodo.get("content") or nodo.get("value") or " ".join(nodo.stripped_strings)).strip()
+
+        nombre = microdato("name")
+        marca = _nombre_marca(microdato("brand") or microdato("manufacturer"))
+        categorias_micro = [
+            str(n.get("content") or n.get("value") or " ".join(n.stripped_strings)).strip()
+            for n in scope.select('[itemprop="category"]')
+        ]
+        categorias_micro = [x for x in categorias_micro if x]
+        if nombre or marca or categorias_micro:
+            productos.append({
+                "name": nombre[:180],
+                "brand": marca[:100],
+                "category": " > ".join(categorias_micro)[:180],
+                "gtin": microdato("gtin13") or microdato("gtin") or microdato("gtin14"),
+            })
+
     meta_brand: List[str] = []
+    meta_category: List[str] = []
     for tag in soup.find_all("meta"):
         key = " ".join(str(tag.get(k) or "") for k in ("itemprop", "property", "name")).lower()
         content = str(tag.get("content") or "").strip()
         if content and any(x in key for x in ("brand", "manufacturer", "marca")):
             meta_brand.append(content[:100])
+        if content and any(x in key for x in ("product:category", "product.category", "product_category")):
+            meta_category.append(content[:140])
 
     spec_brands: List[str] = []
     for scope in soup.select("main, [role='main'], #product, .product, .product-detail, .product-view")[:8]:
@@ -106,7 +139,8 @@ def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
 
     breadcrumbs: List[str] = []
     selectors = (
-        "ol.breadcrumb", "ul.breadcrumb", ".breadcrumbs[aria-label]",
+        "nav.breadcrumb", "ol.breadcrumb", "ul.breadcrumb", "div.breadcrumb",
+        ".breadcrumb", ".breadcrumbs[aria-label]",
         "[aria-label*='breadcrumb' i]", "[itemtype*='BreadcrumbList']",
     )
     for selector in selectors:
@@ -121,6 +155,7 @@ def extraer_evidencia_semantica(html: str) -> Dict[str, Any]:
     return {
         "jsonld_products": productos[:5],
         "meta_brand": list(dict.fromkeys(meta_brand))[:8],
+        "meta_category": list(dict.fromkeys(meta_category))[:8],
         "specification_brand": list(dict.fromkeys(spec_brands))[:8],
         "product_breadcrumbs": breadcrumbs[:16],
         "h1": " ".join(h1.stripped_strings)[:180] if h1 else "",
@@ -148,6 +183,11 @@ def validar_campos_contra_evidencia(producto: Dict[str, Any], evidencia: Dict[st
                 categorias.extend(partes)
     marcas.extend(evidencia.get("meta_brand") or [])
     marcas.extend(evidencia.get("specification_brand") or [])
+    for categoria_meta in evidencia.get("meta_category") or []:
+        partes_meta = [x.strip() for x in re.split(r"\\s*(?:>|/|»|›)\\s*", str(categoria_meta)) if x.strip()]
+        if partes_meta:
+            rutas.append(partes_meta)
+            categorias.extend(partes_meta)
     breadcrumbs = [str(x).strip() for x in (evidencia.get("product_breadcrumbs") or []) if str(x).strip()]
     if breadcrumbs:
         rutas.append(breadcrumbs)
