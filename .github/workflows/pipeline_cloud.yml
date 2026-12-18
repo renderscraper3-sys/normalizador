@@ -32,6 +32,7 @@ jobs:
           path: |
             scrapers_generados/datos_*.db
             scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
           restore-keys: |
             scrapers-db-
@@ -62,6 +63,8 @@ jobs:
           GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_PROJECT_MAP: ${{ secrets.GEMINI_PROJECT_MAP }}
+          GEMINI_RPD_LIMITS: ${{ secrets.GEMINI_RPD_LIMITS }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
