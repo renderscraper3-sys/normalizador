@@ -406,7 +406,9 @@ def _sincronizar_db_sqlite_a_supabase_impl(
         cur = conn.cursor()
         _sincronizar_observaciones_pendientes(sb, conn)
 
-        while True:
+        lotes_procesados = 0
+        max_lotes_por_sync = max(1, int(os.getenv("SUPABASE_MAX_LOTES_POR_SYNC", "4")))
+        while lotes_procesados < max_lotes_por_sync:
             filas = cur.execute(
                 """
                 SELECT rowid, ean, nombre, marca, cat1, cat2, precio, url, scraped_at
@@ -418,6 +420,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
             ).fetchall()
             if not filas:
                 break
+            lotes_procesados += 1
 
             candidatos_ar: Dict[str, Dict[str, Any]] = {}
             rowids_procesados: List[int] = []
@@ -718,39 +721,42 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
         mapa_slugs = {}
 
     activos_slugs = set()
-    if permitir_rotacion:
-        try:
-            from core.procesos import obtener_scrapers_activos, slug_dominio
-            activos_slugs = {
-                slug_dominio(dominio_activo)
-                for dominio_activo in obtener_scrapers_activos()
-            }
-        except Exception as exc:
-            print(
-                f"[SUPABASE SYNC] No se pudo consultar scrapers activos; "
-                f"se mantiene sincronización con timeout SQLite: {str(exc)[:140]}",
-                flush=True,
-            )
+    try:
+        from core.procesos import obtener_scrapers_activos, slug_dominio
+        activos_slugs = {
+            slug_dominio(dominio_activo)
+            for dominio_activo in obtener_scrapers_activos()
+        }
+    except Exception as exc:
+        print(
+            f"[SUPABASE SYNC] No se pudo consultar scrapers activos; "
+            f"se sincronizarán las DB detectadas con timeout SQLite: {str(exc)[:140]}",
+            flush=True,
+        )
 
     total = 0
-    omitidas_activas = 0
+    activas_incluidas = 0
     for db_path in sorted(glob.glob(os.path.join(OUT_DIR, "datos_*.db"))):
         tienda_slug = os.path.basename(db_path).replace("datos_", "").replace(".db", "")
-        if tienda_slug in activos_slugs:
-            omitidas_activas += 1
-            continue
+        es_activa = tienda_slug in activos_slugs
+        if es_activa:
+            activas_incluidas += 1
         dominio = mapa_slugs.get(tienda_slug, "")
+        # Las DB activas se sincronizan incrementalmente. Nunca se rota/detiene
+        # el scraper desde el hilo de sincronización mientras sigue trabajando.
+        rotacion_db = permitir_rotacion and not es_activa
         total += sincronizar_db_sqlite_a_supabase(
             db_path,
             tienda_origen=tienda_slug,
-            permitir_rotacion=permitir_rotacion,
+            permitir_rotacion=rotacion_db,
             dominio_origen=dominio,
             mapa_slugs=mapa_slugs,
         )
-    if omitidas_activas:
+    if activas_incluidas:
         print(
-            f"[SUPABASE SYNC] Se omitieron {omitidas_activas} bases de scrapers activos; "
-            "se sincronizarán cuando terminen o durante el cierre limpio.",
+            f"[SUPABASE SYNC] Sincronización incremental de {activas_incluidas} DB activas "
+            f"(máximo {max(1, int(os.getenv('SUPABASE_MAX_LOTES_POR_SYNC', '4')))} lotes por DB); "
+            "los scrapers continúan ejecutándose.",
             flush=True,
         )
     exportar_observaciones_mercado_pendientes(OUT_DIR)
