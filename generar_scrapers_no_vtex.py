@@ -234,7 +234,11 @@ def main() -> None:
                 print(f"  -> Generando scraper (intento {intento}/{MAX_INTENTOS_INTERNOS})...", flush=True)
 
                 try:
-                    est, ana, codigo, modelo_usado = generar_codigo_scraper(radiografia, feedback_error=feedback)
+                    est, ana, codigo, modelo_usado = generar_codigo_scraper(
+                        radiografia,
+                        feedback_error=feedback,
+                        motivo="correccion_validacion" if feedback else "generacion_inicial",
+                    )
                 except ValueError as e_syn:
                     msg = f"Error de sintaxis en código generado: {e_syn}. No uses ':=' ni asignaciones encadenadas."
                     logs_run = ""
