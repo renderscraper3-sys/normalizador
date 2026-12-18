@@ -323,6 +323,7 @@ def consultar_gemini_con_pool(
     ultimo_error: Optional[Exception] = None
     intentos_red = 0
     cooldowns_vistos: List[float] = []
+    error_solicitud_fatal = False
     # Se prueba primero el modelo preferido en todas las cuentas. Así se evita
     # agotar dos modelos de una misma cuenta antes de dar oportunidad a las demás.
     # Por defecto: todas las claves en el modelo primario + un fallback de modelo.
@@ -415,7 +416,8 @@ def consultar_gemini_con_pool(
                         _COOLDOWNS[clave] = hasta
                     cooldowns_vistos.append(hasta)
                 elif any(code in msg_err for code in ("400", "INVALID_ARGUMENT")):
-                    # Error de prompt/solicitud: repetirlo con otras cuentas no lo corrige.
+                    # Error de prompt/solicitud: repetirlo con otras cuentas/modelos no lo corrige.
+                    error_solicitud_fatal = True
                     break
                 else:
                     if log_fn:
@@ -423,7 +425,7 @@ def consultar_gemini_con_pool(
                             f"[GEMINI POOL] Error no recuperable para esta combinación "
                             f"({modelo}, Key #{idx_real}): {msg_err[:160]}"
                         )
-        if intentos_red >= max_intentos:
+        if error_solicitud_fatal or intentos_red >= max_intentos:
             break
 
     if log_fn and intentos_red >= max_intentos and max_intentos < total_combinaciones:
