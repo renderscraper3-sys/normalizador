@@ -184,7 +184,7 @@ def validar_campos_contra_evidencia(producto: Dict[str, Any], evidencia: Dict[st
     marcas.extend(evidencia.get("meta_brand") or [])
     marcas.extend(evidencia.get("specification_brand") or [])
     for categoria_meta in evidencia.get("meta_category") or []:
-        partes_meta = [x.strip() for x in re.split(r"\\s*(?:>|/|»|›)\\s*", str(categoria_meta)) if x.strip()]
+        partes_meta = [x.strip() for x in re.split(r"\s*(?:>|/|»|›)\s*", str(categoria_meta)) if x.strip()]
         if partes_meta:
             rutas.append(partes_meta)
             categorias.extend(partes_meta)
