@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -122,6 +123,95 @@ def _compactar_espacios(texto: str) -> str:
     return re.sub(r"\s+", " ", texto).strip()
 
 
+def _resumir_html_muestra(url: str, html: str) -> Dict[str, Any]:
+    """Resume evidencia estructural de una ficha sin enviar HTML completo a Gemini."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    h1 = [_compactar_espacios(x.get_text(" ", strip=True))[:140] for x in soup.find_all("h1")[:2]]
+    json_ld = []
+    for tag in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)})[:3]:
+        raw = _compactar_espacios(tag.string or tag.get_text() or "")
+        if raw:
+            json_ld.append(raw[:1800])
+    meta = {}
+    for tag in soup.find_all("meta"):
+        key = tag.get("property") or tag.get("name") or tag.get("itemprop")
+        value = tag.get("content")
+        if key and value and any(x in str(key).lower() for x in ("product", "brand", "price", "gtin", "ean", "sku", "category", "og:")):
+            meta[str(key)[:80]] = _compactar_espacios(str(value))[:160]
+        if len(meta) >= 24:
+            break
+    itemprops = sorted({
+        str(tag.get("itemprop")).strip().lower()
+        for tag in soup.find_all(attrs={"itemprop": True})
+        if str(tag.get("itemprop")).strip()
+    })[:30]
+    data_attrs = sorted({
+        str(attr).lower()
+        for tag in soup.find_all(True)
+        for attr in tag.attrs
+        if str(attr).lower().startswith("data-")
+        and any(x in str(attr).lower() for x in ("product", "brand", "price", "ean", "gtin", "sku", "variant"))
+    })[:30]
+    class_signals = sorted({
+        str(cls).lower()
+        for tag in soup.find_all(True)
+        for cls in (tag.get("class") or [])
+        if any(x in str(cls).lower() for x in ("product", "detail", "breadcrumb", "price", "brand", "sku", "catalog"))
+    })[:30]
+    asset_signals = []
+    for tag in soup.find_all("script", src=True) + soup.find_all("link", href=True):
+        asset = str(tag.get("src") or tag.get("href") or "").lower()
+        for marker in ("wp-content", "woocommerce", "prestashop", "shopify", "tiendanube", "magento", "requirejs", "vtex"):
+            if marker in asset and marker not in asset_signals:
+                asset_signals.append(marker)
+    crumbs = []
+    for tag in soup.find_all(lambda t: t.name in ("nav", "ol", "ul", "div") and any(
+        x in " ".join(t.get("class") or []).lower() + " " + str(t.get("id") or "").lower()
+        for x in ("breadcrumb", "breadcrumbs", "migas", "product-path")
+    ))[:2]:
+        value = _compactar_espacios(tag.get_text(" > ", strip=True))
+        if value:
+            crumbs.append(value[:240])
+    return {
+        "url": url, "h1": h1, "json_ld": json_ld, "meta_producto": meta,
+        "itemprop": itemprops, "data_atributos": data_attrs,
+        "clases_producto": class_signals, "assets_cms": asset_signals,
+        "breadcrumbs": crumbs,
+    }
+
+
+def _construir_huella_infraestructura(muestras_html: List[Tuple[str, str]]) -> Dict[str, Any]:
+    """Firma agnóstica de plataforma basada en señales repetidas entre fichas."""
+    conteo: Dict[str, int] = {}
+    for url, html in muestras_html:
+        resumen = _resumir_html_muestra(url, html)
+        senales = set()
+        for bloque in resumen["json_ld"]:
+            tipos = re.findall(r'"@type"\s*:\s*(?:\[([^\]]+)\]|"([^"]+)")', bloque)
+            for grupo in tipos:
+                valor = " ".join(grupo).strip().strip('"').lower()
+                for parte in re.split(r'[,"]+', valor):
+                    if parte.strip():
+                        senales.add("jsonld:" + parte.strip())
+        senales.update("itemprop:" + x for x in resumen["itemprop"])
+        senales.update("data:" + x for x in resumen["data_atributos"])
+        senales.update("class:" + x for x in resumen["clases_producto"])
+        senales.update("asset:" + x for x in resumen["assets_cms"])
+        senales.update("meta:" + x.lower() for x in resumen["meta_producto"])
+        for senal in senales:
+            conteo[senal] = conteo.get(senal, 0) + 1
+    total = max(1, len(muestras_html))
+    umbral = max(1, (total + 1) // 2)
+    estables = sorted(s for s, n in conteo.items() if n >= umbral)[:32]
+    if len(estables) < 2:
+        return {"id": "", "senales": estables, "muestras": total, "confianza": "baja"}
+    huella = hashlib.sha256("|".join(estables).encode("utf-8")).hexdigest()[:20]
+    return {
+        "id": huella, "senales": estables, "muestras": total,
+        "confianza": "alta" if len(estables) >= 5 else "media",
+    }
+
+
 def obtener_pistas_sitemap(base_url: str) -> Dict[str, Any]:
     sitemaps: List[str] = []
     muestras_urls: List[str] = []
@@ -178,6 +268,7 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
     resp = None
     html_raw = ""
     muestras_probadas: List[Dict[str, Any]] = []
+    html_muestras: Dict[str, str] = {}
 
     # Si la primera URL candidata no contiene su EAN, probamos otras fichas conocidas
     # antes de concluir que la tienda no permite extraer productos.
@@ -194,6 +285,7 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
             )
             respuesta.raise_for_status()
             html_candidato = respuesta.text or ""
+            html_muestras[url_candidata] = html_candidato
             ean_presente = bool(
                 ean_candidato and re.search(
                     r"(?<!\d)" + re.escape(ean_candidato) + r"(?!\d)",
@@ -235,11 +327,36 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
             f"No se pudo descargar ninguna URL de muestra. {detalle[:500]}"
         )
 
+    # Completar hasta cinco fichas de muestra. Esta evidencia guía la generación,
+    # pero nunca sustituye la validación real de los productos.
+    host_muestra = urlparse(str(primera["url"])).netloc.lower()
+    for candidata in muestras[:6]:
+        url_extra = str(candidata.get("url") or "").strip()
+        if not url_extra or url_extra in html_muestras or urlparse(url_extra).netloc.lower() != host_muestra:
+            continue
+        try:
+            extra = requests.get(url_extra, headers=HEADERS_HTTP, timeout=7)
+            extra.raise_for_status()
+            html_muestras[url_extra] = extra.text or ""
+        except Exception as exc:
+            muestras_probadas.append({
+                "url": url_extra,
+                "ean_esperado": re.sub(r"\D", "", str(candidata.get("ean") or "")),
+                "error": f"{type(exc).__name__}: {str(exc)[:100]}",
+            })
+
     url_muestra = str(primera["url"])
     ean_ref = str(primera.get("ean") or "")
     parsed = urlparse(url_muestra)
     base_url = f"{parsed.scheme}://{parsed.netloc}"
     soup = BeautifulSoup(html_raw, "html.parser")
+    muestras_evidencia = [
+        _resumir_html_muestra(url, html_muestras[url])
+        for url in list(html_muestras)[:5]
+    ]
+    huella_infraestructura = _construir_huella_infraestructura([
+        (url, html_muestras[url]) for url in list(html_muestras)[:5]
+    ])
 
     json_ld_list: List[str] = []
     max_jld = int(pres.get("json_ld_max", 1400))
@@ -335,7 +452,9 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
                 html_raw,
             )
         ),
-        "muestras_probadas": muestras_probadas[:4],
+        "muestras_probadas": muestras_probadas[:6],
+        "muestras_evidencia": muestras_evidencia,
+        "huella_infraestructura": huella_infraestructura,
         "h1": h1_list,
         "meta_tags": metas,
         "json_ld_blocks": json_ld_list,
