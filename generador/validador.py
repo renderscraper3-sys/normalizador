@@ -287,6 +287,54 @@ def _obtener_evidencia_semantica_url(url: str) -> Dict[str, Any]:
         return {"error": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
+
+def _registrar_rechazo_semantico_anticipado(
+    producto: Dict[str, Any],
+    dominio_origen: str,
+    motivo: str,
+    evidencia: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Persiste también los rechazos deterministas, antes de consultar Gemini."""
+    try:
+        from core.supabase_sync import obtener_cliente_supabase
+        cliente = obtener_cliente_supabase()
+        if cliente is None:
+            return
+        corrida_id = uuid.uuid4().hex
+        evidencia = evidencia or {}
+        auditoria = []
+        memoria = []
+        for campo in ("marca", "cat1", "cat2"):
+            estado = "RECHAZADO" if re.search(rf"\b{campo}\b", motivo, re.IGNORECASE) else "REVISION"
+            valor = str(producto.get(campo) or "")
+            auditoria.append({
+                "corrida_id": corrida_id,
+                "ean": str(producto.get("ean") or ""),
+                "dominio": dominio_origen[:180],
+                "campo": campo,
+                "valor_origen": valor[:180],
+                "estado": estado,
+                "motivo": motivo[:220],
+                "evidencia": evidencia,
+                "modelo": "regla_determinista",
+            })
+            firma = hashlib.sha256(
+                f"{dominio_origen.lower()}|{campo}|{valor.casefold()}".encode("utf-8")
+            ).hexdigest()
+            memoria.append({
+                "firma": firma,
+                "campo": campo,
+                "valor_origen": valor[:180],
+                "valor_canonico": None,
+                "estado": "RECHAZADO" if estado == "RECHAZADO" else "OBSERVADO",
+                "evidencia": evidencia,
+                "apariciones": 1,
+            })
+        cliente.table("auditoria_semantica").insert(auditoria).execute()
+        cliente.rpc("registrar_memoria_semantica_lote", {"p_items": memoria}).execute()
+    except Exception as exc:
+        print(f"[AUDITORIA SEMANTICA][RECHAZO PERSISTENCIA AVISO] {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+
 def auditar_calidad_semantica_gemini(productos: List[Dict[str, Any]], dominio_origen: str = "") -> Tuple[bool, str]:
     """Auditoría semántica con evidencia tomada de la ficha real de cada producto."""
     if len(productos) < MIN_PRODUCTOS_VALIDACION:
@@ -302,17 +350,21 @@ def auditar_calidad_semantica_gemini(productos: List[Dict[str, Any]], dominio_or
         for campo in ("cat1", "cat2"):
             problemas_categoria = validar_categoria_comercial(item.get(campo))
             if problemas_categoria:
-                return False, (
+                motivo_temprano = (
                     f"SEMANTIC_CATEGORY_REJECTED #{indice + 1} {campo}: "
                     + ", ".join(problemas_categoria)
                 )
+                _registrar_rechazo_semantico_anticipado(item, dominio_origen, motivo_temprano)
+                return False, motivo_temprano
         evidencia = _obtener_evidencia_semantica_url(str(item.get("url") or ""))
         problemas_evidencia = validar_campos_contra_evidencia(item, evidencia)
         if problemas_evidencia:
-            return False, (
+            motivo_temprano = (
                 f"SEMANTIC_EVIDENCE_REJECTED #{indice + 1}: "
                 + ", ".join(problemas_evidencia)
             )
+            _registrar_rechazo_semantico_anticipado(item, dominio_origen, motivo_temprano, evidencia)
+            return False, motivo_temprano
         muestra.append({
             "indice": indice,
             "ean": str(item.get("ean") or ""),
