@@ -62,8 +62,8 @@ jobs:
       - name: Ejecutar Supervisor Guardián Cloud
         env:
           MODO_CLOUD: "1"
-          MAX_RUNTIME_MIN: "6"
-          MARGEN_CIERRE_SEG: "180"
+          MAX_RUNTIME_MIN: "5"
+          MARGEN_CIERRE_SEG: "120"
           MAX_PROCESOS_SIMULTANEOS: "8"
           INTERVALO_LOGS_CMD_SEG: "30"
           GEMINI_MODEL: "gemini-3.5-flash-lite"
