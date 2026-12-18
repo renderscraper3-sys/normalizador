@@ -32,12 +32,14 @@ REGLAS OBLIGATORIAS:
    - Opcionales: `precio` (float), `url` (str).
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
-   - No te limites a la categoría de `url_muestra_1`: sembrar `todas_urls_muestra_conocidas` al frente (`appendleft`), y al final (`append`) agregar URLs de `sitemaps` (`<loc>`) más enlaces de categorías, subcategorías y marcas del menú/navegación del dominio.
+   - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
+   - Solo admitir URLs del mismo host. No recorrer filtros, búsquedas internas, login, carrito, cuenta, políticas, archivos, imágenes ni enlaces externos.
+   - Limitar a 80 enlaces internos nuevos por página y evitar volver a encolar URLs ya visitadas o ya presentes en la cola.
    - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.
 4. SITEMAPS Y PAGINACIÓN:
    - En URLs `.xml` o contenido `<?xml`/`<urlset`/`<sitemapindex`, extraer `<loc>` con `re.findall(r'<loc>\\s*(https?://[^<\\s]+)\\s*</loc>', resp.text, re.I)`, nunca con `html.parser`.
    - `normalizar_url(u)` eliminando `#` y params basura (`utm_*`, `fbclid`, `gclid`, `orderby`, `order`, `dir`, `sort`, `limit`, `view`, `mode`, `filter*`, `filtro*`, `color`, `talle`, `size`, `min_price`, `max_price`), conservando solo estructurales (`p`, `page`, `pagina`, `offset`, `start`, `id`, `Pr`, `sku`, `categoria`).
-   - Limitar paginación <= 400 y tope 100.000 URLs. Sembrar fichas/muestras al frente (`appendleft`) y navegación/sitemaps al final (`append`).
+   - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Sembrar fichas/muestras al frente (`appendleft`) y agregar descubrimientos relevantes al final (`append`). Si la cola llega al límite, preservar primero las fichas de muestra y páginas de producto; descartar el resto de forma determinista.
 5. VELOCIDAD AIMD:
    - Con `--max-productos > 0`: `delay = 0.20` y cortar al llegar a `max_productos`.
    - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
