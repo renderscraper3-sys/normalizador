@@ -59,7 +59,7 @@ def normalizar_pragmas_sqlite_multisentencia(codigo: str) -> str:
         if not isinstance(sql, str):
             continue
         sentencias = [parte.strip().rstrip(";").strip() for parte in sql.split(";") if parte.strip()]
-        if len(sentencias) < 2 or not all(re.match(r"^PRAGMA\\b", parte, re.I) for parte in sentencias):
+        if len(sentencias) < 2 or not all(re.match(r"^PRAGMA\b", parte, re.I) for parte in sentencias):
             continue
 
         linea = lineas[nodo.lineno - 1]
@@ -67,11 +67,11 @@ def normalizar_pragmas_sqlite_multisentencia(codigo: str) -> str:
         prefijo = linea[:inicio_col]
         if prefijo.strip():
             continue
-        indentacion = re.match(r"[ \\t]*", linea).group(0)
+        indentacion = re.match(r"[ \t]*", linea).group(0)
         funcion_execute = ast.get_source_segment(codigo, llamada.func)
         if not funcion_execute:
             continue
-        reemplazo = ("\\n" + indentacion).join(
+        reemplazo = ("\n" + indentacion).join(
             f"{funcion_execute}({sentencia!r})" for sentencia in sentencias
         )
         inicio = offset(nodo.lineno, nodo.col_offset)
