@@ -26,12 +26,21 @@ class GeminiUsageTests(unittest.TestCase):
             "GEMINI_RPD_LIMITS": json.dumps({"project-a": {"model-a": 100}}),
         }
         with patch.dict(os.environ, env, clear=True):
-            project1 = gemini_usage.registrar_intento("GEMINI_API_KEY", "secret-one", "model-a")
-            project2 = gemini_usage.registrar_intento("GEMINI_API_KEY_2", "secret-two", "model-a")
+            project1 = gemini_usage.registrar_intento(
+                "GEMINI_API_KEY", "secret-one", "model-a", motivo="generacion_inicial"
+            )
+            project2 = gemini_usage.registrar_intento(
+                "GEMINI_API_KEY_2", "secret-two", "model-a", motivo="correccion_validacion"
+            )
             self.assertEqual(project1, project2)
             gemini_usage.registrar_exito(project1, "model-a", 12, 5)
             report = gemini_usage.obtener_reporte_diario()
+            with open(gemini_usage.RUTA_USO, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            reasons = saved["days"][gemini_usage.datetime.now(gemini_usage.ZONA_CUOTA).date().isoformat()]["projects"][project1]["model-a"]["by_reason"]
 
+        self.assertEqual(reasons["generacion_inicial"], 1)
+        self.assertEqual(reasons["correccion_validacion"], 1)
         self.assertIn("2.0%", report)
         self.assertIn("2/100 RPD", report)
         self.assertIn("12 in / 5 out", report)
