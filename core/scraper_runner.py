@@ -356,6 +356,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
     """Deque compatible: solo limita y registra elementos URL del dominio del scraper."""
 
     def __init__(self, iterable=(), maxlen=None):
+        self._maxlen_original = maxlen
         solicitado = _MAX_COLA_URLS if maxlen is None else max(1, int(maxlen))
         self._limite_scraper = min(_MAX_COLA_URLS, solicitado)
         self._claves_vistas = set()
@@ -366,13 +367,13 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
         self._modo_urls = False
         self._host_scraper = _HOST_SCRAPER
-        super().__init__()
+        super().__init__(maxlen=maxlen)
         _COLAS_ACOTADAS.append(self)
         self.extend(iterable)
 
     @property
     def maxlen(self):
-        return self._limite_scraper
+        return self._limite_scraper if self._modo_urls else self._maxlen_original
 
     @staticmethod
     def _host(item):
