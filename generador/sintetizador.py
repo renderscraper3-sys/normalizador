@@ -89,13 +89,48 @@ def construir_contexto_memoria_compacto(plataforma: str, radiografia: Dict[str, 
 
     huella = (radiografia or {}).get("huella_infraestructura") or {}
     infra_id = str(huella.get("id") or "")
-    patrones_infra = (
-        memoria.get("infraestructuras", {}).get(infra_id, {}).get("patrones", [])
-        if infra_id else []
-    ) or []
+    patrones_infra = []
+    infra_memoria = memoria.get("infraestructuras", {}) or {}
+    if infra_id and infra_id in infra_memoria:
+        for patron in infra_memoria[infra_id].get("patrones", [])[:3]:
+            copia = dict(patron)
+            copia["compatibilidad_infraestructura"] = 1.0
+            patrones_infra.append(copia)
+
+    # Si la huella exacta no existe, recuperar referencias cercanas por Jaccard.
+    # Son pistas de infraestructura, nunca selectores para copiar a ciegas.
+    senales_actuales = set(huella.get("senales") or [])
+    similares = []
+    if len(senales_actuales) >= 2:
+        for otra_id, bucket in infra_memoria.items():
+            if otra_id == infra_id or not isinstance(bucket, dict):
+                continue
+            senales_otras = set(bucket.get("senales") or [])
+            union = senales_actuales | senales_otras
+            if not union:
+                continue
+            similitud = len(senales_actuales & senales_otras) / len(union)
+            if similitud >= 0.60:
+                similares.append((similitud, otra_id, bucket))
+    similares.sort(key=lambda x: (x[0], int(x[2].get("exitos", 0))), reverse=True)
+    dominios_patron = {str(p.get("dominio_origen") or "") for p in patrones_infra}
+    for similitud, _otra_id, bucket in similares[:2]:
+        for patron in bucket.get("patrones", [])[:2]:
+            dominio_patron = str(patron.get("dominio_origen") or "")
+            if dominio_patron in dominios_patron:
+                continue
+            copia = dict(patron)
+            copia["compatibilidad_infraestructura"] = round(similitud, 2)
+            patrones_infra.append(copia)
+            dominios_patron.add(dominio_patron)
+            if len(patrones_infra) >= 5:
+                break
+        if len(patrones_infra) >= 5:
+            break
+
     patrones_plat = memoria.get("plataformas", {}).get(plat_key, {}).get("patrones", []) or []
     patrones_globales = memoria.get("patrones_globales", []) or []
-    patrones = (patrones_infra[:3] + patrones_plat[:3] + patrones_globales[:2])[:8]
+    patrones = (patrones_infra[:5] + patrones_plat[:2] + patrones_globales[:1])[:8]
     if patrones:
         resumen = []
         for i, patron in enumerate(patrones, 1):
@@ -105,6 +140,7 @@ def construir_contexto_memoria_compacto(plataforma: str, radiografia: Dict[str, 
             selectores = patron.get("selectores_css") or []
             resumen.append(
                 f"#{i} dominio={patron.get('dominio_origen', '?')} score={patron.get('score', '?')} "
+                f"compatibilidad_infraestructura={patron.get('compatibilidad_infraestructura', '?')} "
                 f"fuentes={patron.get('fuentes_datos', [])} selectores={selectores[:8]}\n"
                 f"{str(patron.get('snippet_extractor', ''))[:650]}"
             )
