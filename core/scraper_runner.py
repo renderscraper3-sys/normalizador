@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import atexit
+import collections
 import hashlib
 import json
 import os
@@ -44,6 +45,12 @@ _LOCK = None
 _RUTA_EVENTOS: Path | None = None
 _DIR: Path | None = None
 _ORIGINAL_REQUEST = None
+_DEQUE_ORIGINAL = collections.deque
+_COLAS_ACOTADAS = []
+try:
+    _MAX_COLA_URLS = max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "3000")))
+except (TypeError, ValueError):
+    _MAX_COLA_URLS = 3000
 
 
 def _ahora() -> str:
@@ -225,6 +232,7 @@ def _finalizar(exit_code: int, status: str, error: str = "") -> None:
     ESTADO["exit_code"] = int(exit_code)
     ESTADO["error"] = str(error or "")[:1200]
     ESTADO["http"] = dict(CONTADORES)
+    ESTADO["cola_control"] = _resumen_control_colas()
     ESTADO["db_fin"] = contar_productos_y_urls(str(ESTADO.get("db_path") or ""))
     inicio = ESTADO.get("db_inicio") or {}
     fin = ESTADO.get("db_fin") or {}
@@ -245,6 +253,94 @@ def _finalizar(exit_code: int, status: str, error: str = "") -> None:
         f"productos_delta={ESTADO.get('productos_delta')} | urls_delta={ESTADO.get('urls_delta')}",
         flush=True,
     )
+
+
+class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
+    """Cola de URLs acotada incluso si Gemini genera un crawler defectuoso."""
+
+    def __init__(self, iterable=(), maxlen=None):
+        solicitado = _MAX_COLA_URLS if maxlen is None else max(1, int(maxlen))
+        self._limite_scraper = min(_MAX_COLA_URLS, solicitado)
+        self._claves_vistas = set()
+        self._duplicadas = 0
+        self._descartadas = 0
+        super().__init__(maxlen=self._limite_scraper)
+        _COLAS_ACOTADAS.append(self)
+        self.extend(iterable)
+
+    @staticmethod
+    def _clave(item):
+        candidato = item[0] if isinstance(item, (tuple, list)) and item else item
+        if isinstance(candidato, str):
+            valor = candidato.strip()
+            try:
+                partes = urlsplit(valor)
+                if partes.scheme and partes.netloc:
+                    return "url:" + str((partes.scheme.lower(), partes.netloc.lower(), partes.path or "/", partes.query))
+            except ValueError:
+                pass
+            return "str:" + valor
+        return repr(item)
+
+    def append(self, item):
+        clave = self._clave(item)
+        if clave in self._claves_vistas:
+            self._duplicadas += 1
+            return
+        if len(self) >= self._limite_scraper:
+            self._descartadas += 1
+            return
+        self._claves_vistas.add(clave)
+        super().append(item)
+
+    def appendleft(self, item):
+        clave = self._clave(item)
+        if clave in self._claves_vistas:
+            self._duplicadas += 1
+            return
+        if len(self) >= self._limite_scraper:
+            # appendleft representa prioridad alta: se desplaza el último elemento,
+            # nunca la URL prioritaria recién sembrada.
+            super().pop()
+            self._descartadas += 1
+        self._claves_vistas.add(clave)
+        super().appendleft(item)
+
+    def extend(self, iterable):
+        for item in iterable:
+            self.append(item)
+
+    def extendleft(self, iterable):
+        for item in iterable:
+            self.appendleft(item)
+
+    def __iadd__(self, iterable):
+        self.extend(iterable)
+        return self
+
+    def clear(self):
+        super().clear()
+        self._claves_vistas.clear()
+
+    def resumen_control(self):
+        return {
+            "pendientes": len(self),
+            "limite": self._limite_scraper,
+            "urls_unicas_vistas": len(self._claves_vistas),
+            "duplicadas_bloqueadas": self._duplicadas,
+            "descartadas_por_limite": self._descartadas,
+        }
+
+
+def _resumen_control_colas():
+    resumenes = [cola.resumen_control() for cola in _COLAS_ACOTADAS]
+    return {
+        "limite_por_cola": _MAX_COLA_URLS,
+        "colas_creadas": len(resumenes),
+        "pendientes_totales": sum(x["pendientes"] for x in resumenes),
+        "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in resumenes),
+        "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in resumenes),
+    }
 
 
 class _CapturadorProgreso:
@@ -344,7 +440,16 @@ def main() -> int:
     stdout_original = sys.stdout
     sys.stdout = _CapturadorProgreso(stdout_original)
     try:
-        runpy.run_path(script, run_name="__main__")
+        # Los scrapers generados importan deque desde collections. Se sustituye
+        # solo durante su ejecución para imponer un límite real y deduplicación,
+        # sin depender de que Gemini obedezca el prompt.
+        _COLAS_ACOTADAS.clear()
+        import bs4  # precarga dependencias antes del parche temporal de collections
+        collections.deque = _BoundedUniqueDeque
+        try:
+            runpy.run_path(script, run_name="__main__")
+        finally:
+            collections.deque = _DEQUE_ORIGINAL
     except SystemExit as exc:
         valor = exc.code
         exit_code = int(valor) if isinstance(valor, int) else (0 if valor is None else 1)
@@ -361,6 +466,7 @@ def main() -> int:
     finally:
         sys.stdout.flush()
         sys.stdout = stdout_original
+        collections.deque = _DEQUE_ORIGINAL
         _finalizar(exit_code, status, error)
 
     return exit_code
