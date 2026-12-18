@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.pipeline_continuation import escribir_estado_continuacion
+from core.pipeline_continuation import escribir_estado_continuacion, reencolar_activos_al_final
 
 
 class PipelineContinuationTests(unittest.TestCase):
@@ -75,6 +75,34 @@ class PipelineContinuationTests(unittest.TestCase):
             self.assertEqual(estado["pendientes"], 11)
             self.assertEqual(estado["pendientes_generacion"], 8)
             self.assertEqual(estado["pendientes_scraping"], 3)
+
+
+    def test_paused_scrapers_move_behind_stores_waiting_for_a_slot(self):
+        cola = [
+            "tuchanguito.com.ar",
+            "farmaciasocial.com.ar",
+            "puntofarma.com.ar",
+            "tiendaroy.com.ar",
+        ]
+        activos = ["tuchanguito.com.ar", "farmaciasocial.com.ar"]
+        self.assertEqual(
+            reencolar_activos_al_final(cola, activos),
+            [
+                "puntofarma.com.ar",
+                "tiendaroy.com.ar",
+                "tuchanguito.com.ar",
+                "farmaciasocial.com.ar",
+            ],
+        )
+
+    def test_rotation_deduplicates_and_preserves_pending_order(self):
+        self.assertEqual(
+            reencolar_activos_al_final(
+                ["store-a", "store-b", "store-a", "store-c"],
+                ["store-c", "store-d", "store-c"],
+            ),
+            ["store-a", "store-b", "store-c", "store-d"],
+        )
 
     def test_negative_pending_count_is_clamped_to_zero(self):
         with tempfile.TemporaryDirectory() as temp_dir:
