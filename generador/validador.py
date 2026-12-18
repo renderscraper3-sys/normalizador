@@ -687,6 +687,7 @@ def evolucionar_tras_exito(
     tiempo_seg: int,
     intentos: int,
     rescatado_guardian: bool,
+    radiografia: Optional[Dict[str, Any]] = None,
 ) -> None:
     if not os.path.exists(ruta_scraper):
         return
@@ -727,6 +728,27 @@ def evolucionar_tras_exito(
         bucket["patrones"].append(nuevo_patron)
         bucket["patrones"].sort(key=lambda x: x.get("score", 0), reverse=True)
         bucket["patrones"] = bucket["patrones"][:5]
+
+        huella = (radiografia or {}).get("huella_infraestructura") or {}
+        infraestructura_id = str(huella.get("id") or "")
+        if infraestructura_id:
+            infra_bucket = memoria.setdefault("infraestructuras", {}).setdefault(
+                infraestructura_id, {"exitos": 0, "senales": [], "patrones": []}
+            )
+            infra_bucket["exitos"] = int(infra_bucket.get("exitos", 0)) + 1
+            infra_bucket["senales"] = sorted(
+                set(infra_bucket.get("senales", []) or []) | set(huella.get("senales", []) or [])
+            )[:40]
+            patron_infra = dict(nuevo_patron)
+            patron_infra["infraestructura_id"] = infraestructura_id
+            patron_infra["plataforma_origen"] = plat_key
+            infra_bucket["patrones"] = [
+                p for p in infra_bucket.get("patrones", [])
+                if p.get("dominio_origen") != dominio
+            ] + [patron_infra]
+            infra_bucket["patrones"] = sorted(
+                infra_bucket["patrones"], key=lambda x: x.get("score", 0), reverse=True
+            )[:8]
 
         _escribir_json_atomico(MEMORIA_PATRONES_FILE, memoria)
 
