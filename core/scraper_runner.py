@@ -435,6 +435,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             return
         if not self._puede_encolar(item):
             return
+        if not self._modo_urls:
+            super().append(item)
+            return
         if self._cantidad_urls() >= self._limite_scraper:
             self._descartadas += 1
             _registrar_evento_cola("rejected", item, "cola_llena", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
@@ -449,6 +452,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             super().appendleft(item)
             return
         if not self._puede_encolar(item):
+            return
+        if not self._modo_urls:
+            super().appendleft(item)
             return
         if self._cantidad_urls() >= self._limite_scraper:
             items = list(self)
