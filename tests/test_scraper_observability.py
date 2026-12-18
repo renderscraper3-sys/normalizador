@@ -218,7 +218,7 @@ class ScraperObservabilityTests(unittest.TestCase):
 
     def test_incremental_sync_includes_active_scraper_database_without_rotating_it(self):
         with tempfile.TemporaryDirectory() as tmp:
-            db_path = os.path.join(tmp, "datos_active_store.db")
+            db_path = os.path.join(tmp, "datos_active_example_com_ar.db")
             sqlite3.connect(db_path).close()
             llamadas = []
 
@@ -229,7 +229,7 @@ class ScraperObservabilityTests(unittest.TestCase):
             with (
                 patch.object(supabase_sync, "OUT_DIR", tmp),
                 patch("core.procesos.construir_mapa_slug_a_dominio", return_value={
-                    "active_store": "active.example.com.ar"
+                    "active_example_com_ar": "active.example.com.ar"
                 }),
                 patch("core.procesos.obtener_scrapers_activos", return_value={
                     "active.example.com.ar": 12345
