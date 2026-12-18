@@ -130,12 +130,11 @@ def main() -> None:
             url_muestra, html_muestra, radiografia = extraer_radiografia_pagina(tienda)
         except Exception as e_rad:
             err_txt = str(e_rad)
-            if "Timeout" in err_txt or "timed out" in err_txt:
-                print(f"  [OMITIDA TEMPORAL] Timeout descargando muestra ({err_txt[:120]})", flush=True)
-            else:
-                print(f"  [DESCARTADA TRIAJE] Error descargando muestra ({err_txt[:160]})", flush=True)
-                progreso["descartados_triaje"].append(dom)
-                guardar_progreso(progreso, sync_nube=True)
+            print(f"  [RADIografía FALLIDA] Se conserva para reintento: {err_txt[:160]}", flush=True)
+            registrar_error_recurrente(
+                plat, dom, f"Fallo de radiografía: {err_txt}",
+                prevencion="Reintentar descarga con evidencia renovada; distinguir bloqueo temporal de estructura no disponible.",
+            )
             registro_fallo = registrar_fallo_generacion(
                 progreso, dom, plat, f"Radiografía fallida: {err_txt}", max_intentos=3,
             )
