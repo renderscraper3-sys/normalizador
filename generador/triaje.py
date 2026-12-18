@@ -254,7 +254,6 @@ def obtener_pendientes_ordenadas(
     ya_procesadas = (
         set(progreso.get("scrapers_validados", []))
         | set(progreso.get("completados", []))
-        | set(progreso.get("saltados", []))
         | set(progreso.get("descartados_triaje", []))
         | set((progreso.get("scrapers_cuarentena") or {}).keys())
     )
