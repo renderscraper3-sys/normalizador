@@ -62,3 +62,21 @@ def escribir_estado_continuacion(
         raise
 
     return estado
+
+
+def reencolar_activos_al_final(
+    cola_actual: list[str],
+    activos: list[str],
+) -> list[str]:
+    """Conserva primero los pendientes y rota los procesos pausados al final.
+
+    Así, un scraper que necesita varias ventanas para terminar no puede ocupar
+    permanentemente los mismos slots delante de tiendas que aún no empezaron.
+    """
+    activos_unicos = list(dict.fromkeys(str(d) for d in activos if str(d)))
+    activos_set = set(activos_unicos)
+    pendientes = [
+        str(d) for d in cola_actual
+        if str(d) and str(d) not in activos_set
+    ]
+    return list(dict.fromkeys(pendientes + activos_unicos))
