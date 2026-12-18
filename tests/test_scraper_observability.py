@@ -11,6 +11,8 @@ from core import memoria_evolutiva, procesos, scraper_runner, supabase_sync
 from generador.sintetizador import (
     REGLAS_SCRAPER_PROMPT,
     normalizar_pragmas_sqlite_multisentencia,
+    normalizar_imports_urllib_locales,
+    validar_identificadores_python_ascii,
 )
 from core.scraper_telemetria import (
     cargar_evidencias_html,
@@ -245,6 +247,26 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(total, 0)
             self.assertEqual(llamadas, [])
 
+
+
+    def test_local_urllib_parse_import_is_moved_to_module_scope(self):
+        source = "\\n".join([
+            "def build_query(url):",
+            "    query = urlencode({'url': url})",
+            "    from urllib.parse import urlencode",
+            "    return query",
+        ])
+        normalized = normalizar_imports_urllib_locales(source)
+        self.assertIn("from urllib.parse import urlencode", normalized)
+        self.assertNotIn("    from urllib.parse import urlencode", normalized)
+        namespace = {}
+        exec(normalized, namespace)
+        self.assertEqual(namespace["build_query"]("https://example.com"), "url=https%3A%2F%2Fexample.com")
+
+    def test_non_ascii_python_identifiers_are_rejected(self):
+        source = "def extraer_producto():\\n    categoría = 1\\n    return categoría"
+        with self.assertRaisesRegex(ValueError, "no ASCII"):
+            validar_identificadores_python_ascii(source)
 
     def test_scraper_backup_metadata_is_inferred_from_filename_and_code(self):
         metadata = supabase_sync._inferir_metadatos_scraper(
