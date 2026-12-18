@@ -9,6 +9,18 @@ from core import scraper_runner
 
 
 class SelectiveUrlQueueTests(unittest.TestCase):
+    def test_default_queue_capacity_preserves_large_product_sitemaps(self):
+        self.assertEqual(scraper_runner._MAX_COLA_URLS, 20000)
+        self.assertEqual(scraper_runner._MAX_URLS_UNICAS_COLA, 20000)
+        with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
+            queue = scraper_runner._BoundedUniqueDeque()
+            for i in range(5000):
+                queue.append(f"https://store.example.com/shop/product/item-{i}")
+        summary = queue.resumen_control()
+        self.assertEqual(summary["pendientes"], 5000)
+        self.assertEqual(summary["aceptadas"], 5000)
+        self.assertEqual(summary["descartadas_por_limite"], 0)
+
     def test_non_url_deques_are_not_capped_or_deduplicated(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
             queue = scraper_runner._BoundedUniqueDeque()
