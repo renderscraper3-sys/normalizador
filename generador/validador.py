@@ -54,18 +54,26 @@ def validar_ean_gs1(codigo: Any) -> Optional[str]:
 
 
 def eliminar_archivo_seguro(ruta: str, reintentos: int = 5) -> None:
-    if not os.path.exists(ruta):
-        return
-    for _ in range(reintentos):
-        try:
-            os.remove(ruta)
-            return
-        except PermissionError:
-            time.sleep(0.3)
-    try:
-        os.replace(ruta, ruta + ".old")
-    except Exception:
-        pass
+    # SQLite WAL deja archivos auxiliares; borrar solo el .db puede contaminar
+    # la siguiente prueba del mismo dominio o provocar SQLITE_IOERR.
+    for objetivo in (ruta, ruta + "-wal", ruta + "-shm", ruta + "-journal"):
+        if not os.path.exists(objetivo):
+            continue
+        eliminado = False
+        for _ in range(reintentos):
+            try:
+                os.remove(objetivo)
+                eliminado = True
+                break
+            except PermissionError:
+                time.sleep(0.3)
+            except OSError:
+                break
+        if not eliminado and os.path.exists(objetivo):
+            try:
+                os.replace(objetivo, objetivo + ".old")
+            except Exception:
+                pass
 
 
 def auditar_db_prueba(
@@ -690,6 +698,15 @@ def validar_scraper_en_vivo(
                 if coincidencias:
                     visitadas_log = int(coincidencias[-1][0])
                     guardadas_log = int(coincidencias[-1][1])
+                else:
+                    # Algunos scrapers no emiten [PROGRESO]; usar el contador HTTP
+                    # del runner para detectar pruebas que recorren sin extraer.
+                    try:
+                        with open(os.path.join(telemetry_dir, "estado.json"), "r", encoding="utf-8") as f_estado:
+                            estado_live = json.load(f_estado)
+                        visitadas_log = int((estado_live.get("http") or {}).get("requests", 0))
+                    except (OSError, ValueError, TypeError):
+                        pass
             except OSError:
                 pass
             if guardadas_log > ultima_guardada:
