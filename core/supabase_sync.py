@@ -561,6 +561,12 @@ def _sincronizar_db_sqlite_a_supabase_impl(
             _sincronizar_observaciones_pendientes(sb, conn)
 
             existentes: Dict[str, Dict[str, Any]] = {}
+            lote_nuevos: List[Dict[str, Any]] = []
+            lote_actualizaciones: List[Dict[str, Any]] = []
+            repetidos_propios_en_lote = 0
+            existentes_otros_sin_cambio = 0
+            confirmadas_nuevas = 0
+            confirmadas_actualizadas = 0
             if candidatos_ar:
                 respuesta_existentes = (
                     sb.table(SUPABASE_TABLA_PRODUCTOS)
@@ -584,11 +590,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                         "mercado": clasif_existente["mercado"],
                     }
 
-                lote_nuevos: List[Dict[str, Any]] = []
-                lote_actualizaciones: List[Dict[str, Any]] = []
                 nuevos_en_lote = 0
-                repetidos_propios_en_lote = 0
-                existentes_otros_sin_cambio = 0
                 actualizaciones_por_cambio_mercado = 0
 
                 for ean_k, item in candidatos_ar.items():
@@ -615,8 +617,6 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                     elif not cambio_precio:
                         existentes_otros_sin_cambio += 1
 
-                confirmadas_nuevas = 0
-                confirmadas_actualizadas = 0
                 if lote_nuevos:
                     respuesta_nuevos = sb.table(SUPABASE_TABLA_PRODUCTOS).upsert(
                         lote_nuevos,
