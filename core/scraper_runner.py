@@ -57,9 +57,14 @@ except (TypeError, ValueError):
     _MAX_COLA_URLS = 3000
 _MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS * 10))
 try:
-    _MAX_EVENTOS = max(100, min(5000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
+    _MAX_EVENTOS = max(100, min(20000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
 except (TypeError, ValueError):
     _MAX_EVENTOS = 5000
+try:
+    _MAX_EVENTOS_COLA = max(1000, min(100000, int(os.environ.get("SCRAPER_MAX_QUEUE_EVENTS", "50000"))))
+except (TypeError, ValueError):
+    _MAX_EVENTOS_COLA = 50000
+_EVENTOS_COLA_OMITIDOS = 0
 
 
 def _ahora() -> str:
@@ -92,31 +97,57 @@ def _url_cola_para_log(url: str) -> str:
         return str(url or "")[:500]
 
 
-def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: Any) -> None:
-    global _EVENTOS_COLA_ESCRITOS
-    if _RUTA_EVENTOS_COLA is None or _EVENTOS_COLA_ESCRITOS >= 10000:
-        return
+def _extraer_url_cola(item: Any) -> str:
     candidato = item[0] if isinstance(item, (tuple, list)) and item else item
-    url = str(candidato) if isinstance(candidato, str) else repr(item)[:500]
+    if not isinstance(candidato, str):
+        return ""
     try:
-        path = urlsplit(url).path.lower() if isinstance(candidato, str) else ""
+        partes = urlsplit(candidato.strip())
+        if partes.scheme.lower() not in ("http", "https") or not partes.hostname:
+            return ""
+        return candidato.strip()
     except ValueError:
-        path = ""
-    if re.search(r"/(?:p|producto|product|articulo|item)/", path):
-        tipo = "producto_probable"
-    elif re.search(r"(?:page|pagina|p=|paged=|offset=)", url, re.I):
-        tipo = "paginacion"
-    elif re.search(r"(?:filter|filtro|brand|marca|sort|orden|facet|atributo)=", url, re.I):
-        tipo = "filtro_o_faceta"
-    elif re.search(r"/(?:categoria|category|cat|catalogo)/", path):
-        tipo = "categoria_probable"
-    else:
-        tipo = "otra"
-    pila = traceback.extract_stack(limit=6)
-    origen = pila[-4] if len(pila) >= 4 else (pila[-2] if len(pila) >= 2 else None)
+        return ""
+
+
+def _clasificar_url_cola(url: str) -> str:
+    try:
+        partes = urlsplit(url)
+        path = partes.path.lower()
+        query = partes.query.lower()
+    except ValueError:
+        return "url_invalida"
+    if re.search(r"/(?:producto|productos|product|products|articulo|articulos|item|items)(?:/|$)", path):
+        return "producto_probable"
+    if re.search(r"/p/(?:\d+|[^/]+[-_](?:\d{3,}|[0-9a-f]{8,}))(?:/|$)", path):
+        return "producto_probable"
+    if re.search(r"/p/[^/]+(?:/|$)", path):
+        return "ruta_p_ambigua"
+    if re.search(r"(?:page|pagina|paged|offset|p)=", query):
+        return "paginacion"
+    if re.search(r"(?:filter|filtro|brand|marca|sort|orden|facet|atributo)=", query):
+        return "filtro_o_faceta"
+    if re.search(r"/(?:categoria|category|cat|catalogo|collections?)(?:/|$)", path):
+        return "categoria_probable"
+    return "otra"
+
+
+def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: Any) -> None:
+    global _EVENTOS_COLA_ESCRITOS, _EVENTOS_COLA_OMITIDOS
+    if _RUTA_EVENTOS_COLA is None:
+        return
+    url = _extraer_url_cola(item)
+    if not url:
+        return
+    if _EVENTOS_COLA_ESCRITOS >= _MAX_EVENTOS_COLA:
+        _EVENTOS_COLA_OMITIDOS += 1
+        return
+    pila = traceback.extract_stack(limit=8)
+    origen = pila[-3] if len(pila) >= 3 else (pila[-2] if len(pila) >= 2 else None)
     evento = {
         "time": _ahora(), "event": "QUEUE_URL", "action": accion,
-        "reason": motivo, "url": _url_cola_para_log(url), "url_type": tipo,
+        "reason": motivo, "url": _url_cola_para_log(url),
+        "url_type": _clasificar_url_cola(url),
         "source_file": origen.filename if origen else "",
         "source_line": origen.lineno if origen else 0,
         "source_function": origen.name if origen else "",
@@ -322,7 +353,7 @@ def _finalizar(exit_code: int, status: str, error: str = "") -> None:
 
 
 class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
-    """Cola de URLs acotada incluso si Gemini genera un crawler defectuoso."""
+    """Deque compatible: solo limita y registra elementos URL del dominio del scraper."""
 
     def __init__(self, iterable=(), maxlen=None):
         solicitado = _MAX_COLA_URLS if maxlen is None else max(1, int(maxlen))
@@ -333,89 +364,116 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._externas_bloqueadas = 0
         self._aceptadas = 0
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
-        super().__init__(maxlen=self._limite_scraper)
+        self._modo_urls = False
+        super().__init__()
         _COLAS_ACOTADAS.append(self)
         self.extend(iterable)
 
+    @property
+    def maxlen(self):
+        return self._limite_scraper
+
     @staticmethod
-    def _es_host_permitido(item):
-        candidato = item[0] if isinstance(item, (tuple, list)) and item else item
-        if not isinstance(candidato, str):
-            return True
+    def _host(item):
+        url = _extraer_url_cola(item)
+        if not url:
+            return ""
         try:
-            partes = urlsplit(candidato.strip())
-            host = (partes.hostname or "").lower().removeprefix("www.")
+            return (urlsplit(url).hostname or "").lower().removeprefix("www.")
         except ValueError:
-            return True
-        if not partes.scheme or not host or not _HOST_SCRAPER:
-            return True
+            return ""
+
+    @classmethod
+    def _es_host_permitido(cls, item):
+        host = cls._host(item)
+        if not host or not _HOST_SCRAPER:
+            return bool(host)
         return host == _HOST_SCRAPER or host.endswith("." + _HOST_SCRAPER)
 
+    def _cantidad_urls(self):
+        return sum(1 for item in self if _extraer_url_cola(item))
+
     def _puede_encolar(self, item):
+        url = _extraer_url_cola(item)
+        if not url:
+            return True
+        if not self._modo_urls:
+            if self._es_host_permitido(item):
+                self._modo_urls = True
+            else:
+                return True
         if not self._es_host_permitido(item):
             self._externas_bloqueadas += 1
             self._descartadas += 1
-            _registrar_evento_cola("blocked", item, "host_externo", queue_id=id(self), pending=len(self))
+            _registrar_evento_cola("blocked", item, "host_externo", queue_id=id(self), pending=self._cantidad_urls())
             return False
         clave = self._clave(item)
         if clave in self._claves_vistas:
             self._duplicadas += 1
-            _registrar_evento_cola("rejected", item, "duplicada", queue_id=id(self), pending=len(self))
+            _registrar_evento_cola("rejected", item, "duplicada", queue_id=id(self), pending=self._cantidad_urls())
             return False
         if len(self._claves_vistas) >= self._limite_unicas:
             self._descartadas += 1
-            _registrar_evento_cola("rejected", item, "limite_urls_unicas", queue_id=id(self), pending=len(self))
+            _registrar_evento_cola("rejected", item, "limite_urls_unicas", queue_id=id(self), pending=self._cantidad_urls())
             return False
         return True
 
     @staticmethod
     def _clave(item):
-        candidato = item[0] if isinstance(item, (tuple, list)) and item else item
-        if isinstance(candidato, str):
-            valor = candidato.strip()
+        url = _extraer_url_cola(item)
+        if url:
             try:
-                partes = urlsplit(valor)
-                if partes.scheme and partes.netloc:
-                    return "url:" + str((partes.scheme.lower(), partes.netloc.lower(), partes.path or "/", partes.query))
+                partes = urlsplit(url)
+                return "url:" + str((partes.scheme.lower(), partes.netloc.lower(), partes.path or "/", partes.query))
             except ValueError:
-                pass
-            return "str:" + valor
+                return "url:" + url
         return repr(item)
 
     def append(self, item):
+        if not _extraer_url_cola(item):
+            super().append(item)
+            return
         if not self._puede_encolar(item):
             return
-        if len(self) >= self._limite_scraper:
+        if self._cantidad_urls() >= self._limite_scraper:
             self._descartadas += 1
-            _registrar_evento_cola("rejected", item, "cola_llena", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
+            _registrar_evento_cola("rejected", item, "cola_llena", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
             return
         self._claves_vistas.add(self._clave(item))
         super().append(item)
         self._aceptadas += 1
-        _registrar_evento_cola("enqueued", item, "append", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
+        _registrar_evento_cola("enqueued", item, "append", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
 
     def appendleft(self, item):
+        if not _extraer_url_cola(item):
+            super().appendleft(item)
+            return
         if not self._puede_encolar(item):
             return
-        if len(self) >= self._limite_scraper:
-            # appendleft representa prioridad alta: se desplaza el último elemento.
-            expulsado = self[-1]
-            super().pop()
-            self._descartadas += 1
-            _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=len(self), replacement=_url_cola_para_log(str(item[0] if isinstance(item, (tuple, list)) and item else item)))
+        if self._cantidad_urls() >= self._limite_scraper:
+            items = list(self)
+            indice = next((i for i in range(len(items) - 1, -1, -1) if _extraer_url_cola(items[i])), None)
+            if indice is not None:
+                expulsado = items.pop(indice)
+                super().clear()
+                super().extend(items)
+                self._descartadas += 1
+                _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=self._cantidad_urls(), replacement=_url_cola_para_log(_extraer_url_cola(item)))
         self._claves_vistas.add(self._clave(item))
         super().appendleft(item)
         self._aceptadas += 1
-        _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=len(self), limit=self._limite_scraper)
+        _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
 
     def popleft(self):
         item = super().popleft()
-        _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=len(self))
+        if _extraer_url_cola(item):
+            _registrar_evento_cola("dequeued", item, "popleft", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
     def pop(self):
         item = super().pop()
-        _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=len(self))
+        if _extraer_url_cola(item):
+            _registrar_evento_cola("dequeued", item, "pop", queue_id=id(self), pending=self._cantidad_urls())
         return item
 
     def extend(self, iterable):
@@ -436,7 +494,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
 
     def resumen_control(self):
         return {
-            "pendientes": len(self),
+            "es_cola_urls": self._modo_urls,
+            "pendientes": self._cantidad_urls(),
+            "elementos_no_url": len(self) - self._cantidad_urls(),
             "limite": self._limite_scraper,
             "urls_unicas_vistas": len(self._claves_vistas),
             "limite_urls_unicas": self._limite_unicas,
@@ -449,16 +509,22 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
 
 def _resumen_control_colas():
     resumenes = [cola.resumen_control() for cola in _COLAS_ACOTADAS]
+    colas_url = [x for x in resumenes if x["es_cola_urls"]]
     return {
+        "deques_observados": len(resumenes),
+        "colas_creadas": len(colas_url),
+        "deques_no_url": len(resumenes) - len(colas_url),
         "limite_por_cola": _MAX_COLA_URLS,
         "limite_urls_unicas_por_cola": _MAX_URLS_UNICAS_COLA,
-        "colas_creadas": len(resumenes),
-        "pendientes_totales": sum(x["pendientes"] for x in resumenes),
-        "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in resumenes),
-        "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in resumenes),
-        "externas_bloqueadas": sum(x["externas_bloqueadas"] for x in resumenes),
-        "aceptadas": sum(x["aceptadas"] for x in resumenes),
+        "pendientes_totales": sum(x["pendientes"] for x in colas_url),
+        "elementos_no_url": sum(x["elementos_no_url"] for x in resumenes),
+        "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in colas_url),
+        "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in colas_url),
+        "externas_bloqueadas": sum(x["externas_bloqueadas"] for x in colas_url),
+        "aceptadas": sum(x["aceptadas"] for x in colas_url),
         "eventos_detallados_escritos": _EVENTOS_COLA_ESCRITOS,
+        "eventos_omitidos_por_cap": _EVENTOS_COLA_OMITIDOS,
+        "cap_eventos": _MAX_EVENTOS_COLA,
     }
 
 
@@ -526,7 +592,7 @@ class _CapturadorProgreso:
 
 
 def main() -> int:
-    global _LOCK, _RUTA_EVENTOS, _RUTA_EVENTOS_COLA, _EVENTOS_COLA_ESCRITOS, _DIR
+    global _LOCK, _RUTA_EVENTOS, _RUTA_EVENTOS_COLA, _EVENTOS_COLA_ESCRITOS, _EVENTOS_COLA_OMITIDOS, _DIR
     if len(sys.argv) < 2:
         print("[TELEMETRIA] Uso: scraper_runner.py RUTA_SCRAPER [ARGS...]", flush=True)
         return 64
@@ -543,6 +609,7 @@ def main() -> int:
     _RUTA_EVENTOS = _DIR / "requests.jsonl"
     _RUTA_EVENTOS_COLA = _DIR / "queue_events.jsonl"
     _EVENTOS_COLA_ESCRITOS = 0
+    _EVENTOS_COLA_OMITIDOS = 0
     CONTADORES.update({k: 0 for k in CONTADORES})
 
     ESTADO.update({
@@ -568,7 +635,7 @@ def main() -> int:
     )
     print(
         f"[SCRAPER_LIMITS] queue_pending={_MAX_COLA_URLS} queue_unique={_MAX_URLS_UNICAS_COLA} "
-        f"queue_event_cap=10000 request_event_cap={_MAX_EVENTOS}",
+        f"queue_event_cap={_MAX_EVENTOS_COLA} request_event_cap={_MAX_EVENTOS}",
         flush=True,
     )
     _instalar_interceptor_requests()
