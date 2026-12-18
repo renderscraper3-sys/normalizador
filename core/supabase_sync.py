@@ -729,6 +729,14 @@ def _sincronizar_db_sqlite_a_supabase_impl(
         else:
             _registrar_error_integracion_supabase("error_productos", e)
             print(f"[SUPABASE ERROR productos ({tienda_norm})]: {e}", flush=True)
+        pendientes_error = _contar_pendientes_locales(db_path)
+        print(
+            f"[SUPABASE SYNC ERROR] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
+            f"db={os.path.basename(db_path)} lote_alcanzado={lotes_procesados if 'lotes_procesados' in locals() else 0} "
+            f"pendientes_locales={pendientes_error if pendientes_error is not None else 'N/D'} "
+            f"tipo={type(e).__name__} detalle={str(e)[:300]}",
+            flush=True,
+        )
         if conn is not None:
             try:
                 conn.close()
