@@ -726,7 +726,7 @@ def exportar_observaciones_mercado_pendientes(directorio: str = OUT_DIR) -> str:
                         salida.write(json.dumps({
                             "estado_local": estado,
                             "observacion": json.loads(payload_json),
-                        }, ensure_ascii=False) + "\\n")
+                        }, ensure_ascii=False) + "\n")
                     total += len(filas)
                 except Exception as exc:
                     print(f"[MERCADOS] No se pudo exportar {db_path}: {exc}", flush=True)
@@ -851,14 +851,14 @@ def _inferir_metadatos_scraper(archivo: str, codigo: str, mapa_slugs: Optional[D
     if not dominio:
         # Solo aceptar hosts cuyo slug coincide exactamente con el nombre del archivo.
         # Así no se inventan dominios al intentar revertir guiones/puntos ambiguos.
-        for host in re.findall(r"https?://(?:www\\.)?([a-z0-9.-]+)", codigo, flags=re.I):
+        for host in re.findall(r"https?://(?:www\.)?([a-z0-9.-]+)", codigo, flags=re.I):
             host = _quitar_www(host.rstrip("."))
             if host and _slug_dominio_metadata(host) == slug:
                 dominio = host
                 break
 
     indicadores = (
-        ("Shopify", r"(?:cdn\\.shopify\\.com|myshopify\\.com|shopify-section|ShopifyAnalytics)"),
+        ("Shopify", r"(?:cdn\.shopify\.com|myshopify\.com|shopify-section|ShopifyAnalytics)"),
         ("WooCommerce", r"(?:woocommerce|wp-content/plugins/woocommerce|wc-ajax)"),
         ("PrestaShop", r"(?:prestashop|ps_shoppingcart|id_product)"),
         ("Magento", r"(?:magento|mage/|form_key|catalog/product/view)"),
