@@ -707,6 +707,8 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
             "h1": str(item.get("h1") or "")[:120],
             "product_candidate": bool(item.get("product_candidate")),
             "product_jsonld_detectado": int(item.get("product_jsonld") or 0),
+            "product_microdata_detectado": int(item.get("product_microdata") or 0),
+            "gtin_itemprop_detectado": int(item.get("gtin_itemprop") or 0),
             "ean_like_detectados": int(item.get("ean_like_values") or 0),
             "html_chars": int(item.get("html_chars") or 0),
         }
