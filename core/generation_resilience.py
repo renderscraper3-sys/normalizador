@@ -97,6 +97,14 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "barcode o el nodo explícito cercano al EAN. No tomes códigos de productos vecinos, grillas, SKU "
             "ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
         )
+    if "CAT1_ES_NOMBRE_DE_PRODUCTO" in texto or "CAT2_ES_NOMBRE_DE_PRODUCTO" in texto:
+        resultado += (
+            "\\n\\nCORRECCIÓN DE BREADCRUMBS DE PRODUCTO:\\n"
+            "El último elemento del BreadcrumbList suele ser el nombre de la ficha, no una categoría. "
+            "Compáralo con Product.name y H1; exclúyelo de cat1/cat2 cuando coincida. "
+            "Usa únicamente niveles de categoría anteriores y demostrables. Si queda un solo nivel real, "
+            "repite ese nivel en cat1/cat2; no inventes una subcategoría."
+        )
     if "PRODUCT_QUALITY_REJECTED" in texto or "SEMANTIC_EVIDENCE_REJECTED" in texto:
         resultado += (
             "\n\nCORRECCIÓN DE CALIDAD DE CAMPOS:\n"
