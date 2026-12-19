@@ -281,11 +281,15 @@ def calcular_cooldown_429(mensaje: str, ahora: datetime | None = None) -> tuple[
     ahora = (ahora or datetime.now(ZONA_CUOTA)).astimezone(ZONA_CUOTA)
     retry = _retry_info_seconds(texto)
     diario = bool(re.search(r"PerDay|requests? per day|daily.{0,30}quota|RPD|per.day", texto, re.I))
-    if diario:
-        reset = datetime.combine(ahora.date() + timedelta(days=1), dt_time.min, tzinfo=ZONA_CUOTA)
-        hasta_reset = max(1, int((reset - ahora).total_seconds()))
+    reset = datetime.combine(ahora.date() + timedelta(days=1), dt_time.min, tzinfo=ZONA_CUOTA)
+    hasta_reset = max(1, int((reset - ahora).total_seconds()))
+    # Los límites RPM/TPM suelen traer RetryInfo corto. Un RetryInfo de varias
+    # horas sin quotaId diario se trata como probable RPD y no puede atravesar
+    # el reinicio documentado de medianoche PT.
+    if diario or (retry >= 3600 and hasta_reset < retry):
         segundos = min(retry, hasta_reset) if retry else hasta_reset
-        return segundos, "RPD_midnight_pacific", ahora + timedelta(seconds=segundos)
+        tipo = "RPD_midnight_pacific" if diario else "long_retry_capped_at_midnight_pacific"
+        return segundos, tipo, ahora + timedelta(seconds=segundos)
     if retry:
         return retry, "RetryInfo", ahora + timedelta(seconds=retry)
     return 60, "fallback_60s_sin_retry_info", ahora + timedelta(seconds=60)
