@@ -56,7 +56,7 @@ Resumen de las principales mejoras acumuladas en `main` antes de esta actualizac
 | #19 | Worker independiente de auditoría semántica, con lotes controlados, validación de decisiones y escritura protegida en Supabase. |
 | #20 | Conservación del historial de URLs visitadas, correcciones de scrapers defectuosos y pipeline productivo sin disparo automático por push/merge. |
 | #21 | Reparación de credenciales y continuidad operativa del worker de auditoría semántica. |
-| #22 | Telemetría Gemini por key/proyecto, cooldown calculado según el reset de Google, eliminación de reintentos ocultos, logs de prompts/respuestas/subprocesos y README actualizado. |
+| #22 | Telemetría Gemini por key/proyecto, cooldown calculado según el reset de Google, eliminación de reintentos ocultos, logs de prompts/respuestas/subprocesos y README actualizado. |\n| #23 (propuesto) | Reparaciones con evidencia obligatoria: no se consulta Gemini para parches de parser sin HTML de ficha y todo parche no evaluable o sin productos válidos se revierte; solo se relanza tras smoke-test positivo. |
 
 Estos hitos describen cambios de código y operación; no implican que todas las tiendas estén validadas ni que todos los productos estén normalizados. El estado real se determina por los diagnósticos y los registros de Supabase de cada ejecución.
 
@@ -114,7 +114,7 @@ flowchart TD
 - Cola de navegación real con prioridad: muestras mediante `appendleft()`, descubrimientos mediante `append()`.
 - Paginación/sitemap, límites anti-bucle y filtro de host.
 - SQLite mediante `--db`, commits incrementales y tabla `urls_visitadas`.
-- La validación de promoción requiere **10 productos válidos**. Un parche generado, compilado o no evaluable no equivale a un scraper validado.
+- La validación de promoción requiere **10 productos válidos**. Un parche generado, compilado o no evaluable no equivale a un scraper validado. En el supervisor, una reparación de parser exige al menos una muestra HTML identificada como ficha de producto y el extractor corregido debe producir al menos un producto que supere GS1/calidad en el smoke-test offline. Si no hay evidencia o el smoke-test falla/no puede evaluarse, se revierte el archivo y no se relanza ni se reabre el historial de URLs. Los fallos de descarga, HTTP, sitemap y descubrimiento se investigan como problemas de adquisición, no se corrigen inventando selectores.
 
 ### Subprocesos de scrapers
 

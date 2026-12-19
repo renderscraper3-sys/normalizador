@@ -300,6 +300,16 @@ def probar_extractor_con_evidencia(
     }
 
 
+def smoke_test_aprobado(resultado: Dict[str, Any]) -> bool:
+    """Un parche solo es apto si el extractor fue probado y produjo productos válidos."""
+    return bool(
+        isinstance(resultado, dict)
+        and resultado.get("evaluado") is True
+        and resultado.get("ok") is True
+        and int(resultado.get("productos_validos") or 0) > 0
+    )
+
+
 def reiniciar_historial_visitas_db(db_path: str) -> int:
     """Permite reintentar las páginas ya visitadas después de corregir el extractor."""
     if not os.path.isfile(db_path):
