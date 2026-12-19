@@ -112,8 +112,12 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "\n\nCORRECCIÓN DE CALIDAD DE CAMPOS:\n"
             "El validador rechazó uno o más campos del producto. Corrige únicamente el mapeo que contradice "
             "la evidencia de la ficha. La marca debe ser explícita del producto y las categorías deben tener "
-            "respaldo en Product.category o breadcrumbs específicos. No uses nombre del comercio, menú global, "
-            "campañas ni categorías hermanas. Si un campo no está demostrado, devuelve None y no insertes esa fila; "
+            "respaldo en Product.category o breadcrumbs específicos. Si la categoría contiene una ruta A > B > C, "
+            "separa niveles y conserva el par inmediato cat1=A, cat2=B; no copies la ruta completa en ambos campos "
+            "ni saltes niveles. Si el mismo EAN aparece en varias fuentes, combina la evidencia antes de deduplicar "
+            "y prioriza JSON-LD Product/BreadcrumbList sobre objetos JavaScript opacos: un fallback incompleto no "
+            "debe bloquear una jerarquía estructurada. No uses nombre del comercio, menú global, campañas ni "
+            "categorías hermanas. Si un campo no está demostrado, devuelve None y no insertes esa fila; "
             "no relajes GS1 ni los controles semánticos."
         )
     if "GEMINI_QA_RECHAZÓ_MUESTRA" in texto:
@@ -121,8 +125,11 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "\n\nCORRECCIÓN DE AUDITORÍA SEMÁNTICA:\n"
             "La auditoría rechazó o dejó en revisión campos de productos concretos. Lee cada índice y el motivo "
             "individual de marca/cat1/cat2. Corrige solo el selector o transformación respaldado por la ficha. "
-            "No cambies valores para complacer al auditor ni inventes datos; los productos sin evidencia suficiente "
-            "deben seguir excluidos."
+            "Si una categoría viene como ruta jerárquica, separa sus niveles inmediatos; no repitas la ruta completa "
+            "en cat1/cat2. Si el mismo EAN aparece en varias fuentes, combina los campos y prioriza Product.category/"
+            "BreadcrumbList estructurados antes de deduplicar, sin permitir que un fallback JS incompleto bloquee "
+            "la evidencia fuerte. No cambies valores para complacer al auditor ni inventes datos; los productos "
+            "sin evidencia suficiente deben seguir excluidos."
         )
     if "GEMINI_QA_RESPUESTA_INCOMPLETA" in texto:
         resultado += (
