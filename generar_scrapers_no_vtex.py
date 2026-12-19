@@ -82,7 +82,7 @@ def _persistir_cierre_worker(
     guardar_reporte(reporte)
     respaldar_scrapers_generados_cloud()
     respaldar_todos_los_estados_cloud()
-    print("[CIERRE COOPERATIVO] Progreso, reporte y respaldos confirmados.", flush=True)
+    print("[CIERRE COOPERATIVO] Finalizaron las operaciones de persistencia y respaldo; el supervisor verificará la salud de las integraciones.", flush=True)
 
 
 def registrar_incidente_y_salir(
