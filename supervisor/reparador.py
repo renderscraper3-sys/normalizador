@@ -301,6 +301,104 @@ def probar_extractor_con_evidencia(
     }
 
 
+def probar_descubrimiento_sitemap_con_evidencia(
+    ruta_py: str,
+    dominio: str,
+    evidencias: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Prueba el parser de sitemaps contra XML cacheado, sin permitir requests de red."""
+    candidatas = [
+        item for item in evidencias
+        if isinstance(item, dict) and item.get("xml") and item.get("url")
+    ]
+    if not candidatas:
+        return {
+            "evaluado": False, "ok": None, "urls_descubiertas": 0,
+            "muestras": 0, "motivo": "No hay sitemap XML capturado para una prueba offline.",
+        }
+
+    import importlib.util
+    import sys
+    from urllib.parse import urlsplit
+    from unittest.mock import patch
+
+    nombre_modulo = "scraper_sitemap_smoke_" + hashlib.sha1(
+        (ruta_py + str(time.time_ns())).encode("utf-8")
+    ).hexdigest()[:12]
+    spec = importlib.util.spec_from_file_location(nombre_modulo, ruta_py)
+    if spec is None or spec.loader is None:
+        return {
+            "evaluado": True, "ok": False, "urls_descubiertas": 0,
+            "muestras": len(candidatas), "motivo": "No se pudo importar el scraper parcheado.",
+        }
+    modulo = importlib.util.module_from_spec(spec)
+    argv_original = sys.argv[:]
+    path_original = sys.path[:]
+    sys.argv = [ruta_py]
+    directorio_scraper = os.path.dirname(os.path.abspath(ruta_py))
+    if directorio_scraper not in sys.path:
+        sys.path.insert(0, directorio_scraper)
+    try:
+        spec.loader.exec_module(modulo)
+    except Exception as exc:
+        return {
+            "evaluado": True, "ok": False, "urls_descubiertas": 0,
+            "muestras": len(candidatas),
+            "motivo": f"Importación fallida: {type(exc).__name__}: {str(exc)[:220]}",
+        }
+    finally:
+        sys.argv = argv_original
+        sys.path[:] = path_original
+
+    parser = getattr(modulo, "extraer_sitemaps_o_links", None)
+    if not callable(parser):
+        return {
+            "evaluado": True, "ok": False, "urls_descubiertas": 0,
+            "muestras": len(candidatas),
+            "motivo": "El scraper no define extraer_sitemaps_o_links(xml, base_netloc).",
+        }
+
+    def host_normalizado(valor: str) -> str:
+        host = (urlsplit(str(valor or "")).hostname or "").lower()
+        return host.removeprefix("www.")
+
+    host_esperado = host_normalizado("https://" + str(dominio).strip())
+    descubiertas = []
+    errores = []
+    try:
+        # Los helpers deben ser puros: bloquear requests para garantizar una prueba offline.
+        with patch("requests.sessions.Session.request", side_effect=RuntimeError("red deshabilitada en smoke-test")):
+            for muestra in candidatas[:2]:
+                base_host = host_normalizado(muestra["url"])
+                try:
+                    resultado = parser(str(muestra["xml"]), base_host)
+                    urls = list(resultado or []) if not isinstance(resultado, str) else [resultado]
+                except Exception as exc:
+                    errores.append(f"{type(exc).__name__}: {str(exc)[:140]}")
+                    continue
+                for valor in urls:
+                    url = str(valor or "").strip()
+                    if url.startswith(("http://", "https://")) and host_normalizado(url) == host_esperado:
+                        descubiertas.append(url)
+    except Exception as exc:
+        errores.append(f"{type(exc).__name__}: {str(exc)[:140]}")
+
+    unicas = list(dict.fromkeys(descubiertas))
+    return {
+        "evaluado": True,
+        "ok": bool(unicas),
+        "urls_descubiertas": len(unicas),
+        "muestras": len(candidatas),
+        "urls_muestra": unicas[:8],
+        "motivo": (
+            "El parser descubrió URLs del mismo dominio desde el sitemap cacheado."
+            if unicas else
+            "El parser no descubrió URLs del mismo dominio desde el sitemap cacheado. "
+            + "; ".join(errores[:3])
+        ),
+    }
+
+
 def smoke_test_aprobado(resultado: Dict[str, Any]) -> bool:
     """Un parche solo es apto si el extractor fue probado y produjo productos válidos."""
     return bool(
