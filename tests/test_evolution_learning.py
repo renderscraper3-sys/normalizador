@@ -431,7 +431,7 @@ def recorrer():
         self.assertIn("prefijos XML opcionales", REGLAS_SCRAPER_PROMPT)
         self.assertIn("tag.rsplit('}', 1)[-1]", REGLAS_SCRAPER_PROMPT)
         bloque_sitemap = REGLAS_SCRAPER_PROMPT.split("4. SITEMAPS Y PAGINACIÓN:", 1)[1].split("5. VELOCIDAD AIMD:", 1)[0]
-        self.assertNotIn("html.parser", bloque_sitemap)
+        self.assertIn("nunca procesar sitemaps con", bloque_sitemap)
 
 
 if __name__ == "__main__":
