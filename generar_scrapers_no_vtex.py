@@ -373,6 +373,13 @@ def main() -> None:
                 )
                 registrar_fallo_sensor(plat, error_key, msg)
                 print(f"     [FALLÓ {intento}/{MAX_INTENTOS_INTERNOS}] [{error_key}] {msg}", flush=True)
+                if intento < MAX_INTENTOS_INTERNOS and es_fallo_acceso_no_reparable_en_ciclo(msg):
+                    print(
+                        "     [REPARACIÓN OMITIDA] La evidencia confirma acceso HTTP restringido/rutas no disponibles; "
+                        "otra llamada Gemini no puede reparar el acceso. Se difiere para nueva evidencia.",
+                        flush=True,
+                    )
+                    break
 
         if gemini_pausado or (not ok and es_error_gemini_transitorio(msg)):
             # La cuota/cooldown de Gemini no es un fallo de esta tienda. Pausar el lote
