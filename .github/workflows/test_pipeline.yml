@@ -14,6 +14,10 @@ on:
         default: "5"
         type: string
 
+concurrency:
+  group: gemini-cloud-shared-v1
+  cancel-in-progress: false
+
 jobs:
   ejecutar-test:
     runs-on: ubuntu-latest
@@ -22,6 +26,16 @@ jobs:
     steps:
       - name: Clonar repositorio
         uses: actions/checkout@v4
+
+      - name: Restaurar estado persistente de Gemini
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: gemini-state-${{ github.run_id }}
+          restore-keys: |
+            gemini-state-
 
       - name: Configurar Python 3.11
         uses: actions/setup-python@v5
@@ -35,6 +49,19 @@ jobs:
       - name: Ejecutar pipeline de prueba
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_API_KEY_8: ${{ secrets.GEMINI_API_KEY_8 }}
+          GEMINI_API_KEY_9: ${{ secrets.GEMINI_API_KEY_9 }}
+          GEMINI_API_KEY_10: ${{ secrets.GEMINI_API_KEY_10 }}
+          GEMINI_PROJECT_MAP: ${{ secrets.GEMINI_PROJECT_MAP }}
+          GEMINI_RPD_LIMITS: ${{ secrets.GEMINI_RPD_LIMITS }}
+          GEMINI_MAX_INTENTOS_POR_CONSULTA: "4"
+          GEMINI_LOG_PROMPTS: "1"
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -43,3 +70,23 @@ jobs:
           URL_OBJETIVO: ${{ github.event.inputs.url_objetivo }}
           MAX_ITEMS: ${{ github.event.inputs.max_items }}
         run: python test_cloud_pipeline.py
+      - name: Publicar telemetría Gemini de prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemini-test-${{ github.run_number }}
+          path: |
+            scrapers_generados/gemini_requests.jsonl
+            scrapers_generados/gemini_usage_daily.json
+            scrapers_generados/gemini_cooldowns.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Guardar estado Gemini aunque la prueba falle
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: gemini-state-${{ github.run_id }}

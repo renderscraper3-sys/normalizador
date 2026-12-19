@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pipeline-no-vtex-cloud-v2
+  group: gemini-cloud-shared-v1
   cancel-in-progress: false
 
 jobs:
@@ -30,11 +30,19 @@ jobs:
             scrapers_generados/datos_*.db
             scrapers_generados/datos_*.db-wal
             scrapers_generados/datos_*.db-journal
-            scrapers_generados/gemini_cooldowns.json
-            scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
           restore-keys: |
             scrapers-db-
+
+      - name: Restaurar estado persistente de Gemini (cuotas y consumo diario)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: gemini-state-${{ github.run_id }}
+          restore-keys: |
+            gemini-state-
 
       - name: Configurar Python 3.11
         uses: actions/setup-python@v5
@@ -60,8 +68,14 @@ jobs:
           GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_API_KEY_8: ${{ secrets.GEMINI_API_KEY_8 }}
+          GEMINI_API_KEY_9: ${{ secrets.GEMINI_API_KEY_9 }}
+          GEMINI_API_KEY_10: ${{ secrets.GEMINI_API_KEY_10 }}
           GEMINI_PROJECT_MAP: ${{ secrets.GEMINI_PROJECT_MAP }}
           GEMINI_RPD_LIMITS: ${{ secrets.GEMINI_RPD_LIMITS }}
+          GEMINI_MAX_INTENTOS_POR_CONSULTA: "4"
+          GEMINI_LOG_PROMPTS: "1"
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -97,6 +111,7 @@ jobs:
           path: |
             scrapers_generados/log_*.txt
             scrapers_generados/test_*.log
+            scrapers_generados/scraper_*.py
             scrapers_generados/diagnostico_scrapers_*.json
             scrapers_generados/metricas_corrida_*.json
             scrapers_generados/telemetria_scrapers/**/*.json
@@ -108,8 +123,24 @@ jobs:
             progreso_scrapers.json
             estado_auditoria_viva.json
             pipeline_continuation.json
+            scrapers_generados/gemini_requests.jsonl
+            scrapers_generados/gemini_usage_daily.json
+            scrapers_generados/gemini_cooldowns.json
           if-no-files-found: ignore
           retention-days: 30
+
+      - name: Publicar auditoría detallada de consumo Gemini
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemini-telemetria-${{ github.run_number }}
+          path: |
+            scrapers_generados/gemini_requests.jsonl
+            scrapers_generados/gemini_usage_daily.json
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/metricas_corrida_*.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Detectar si queda trabajo en la cola
         id: continuidad
@@ -153,9 +184,16 @@ jobs:
             scrapers_generados/datos_*.db
             scrapers_generados/datos_*.db-wal
             scrapers_generados/datos_*.db-journal
+          key: scrapers-db-${{ github.run_id }}
+
+      - name: Guardar estado Gemini aunque el supervisor falle o se cancele
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
             scrapers_generados/gemini_cooldowns.json
             scrapers_generados/gemini_usage_daily.json
-          key: scrapers-db-${{ github.run_id }}
+          key: gemini-state-${{ github.run_id }}
 
       - name: Disparar el siguiente workflow cloud
         if: always() && steps.supervisor.outcome != 'cancelled' && steps.continuidad.outputs.dispatch_next == 'true'

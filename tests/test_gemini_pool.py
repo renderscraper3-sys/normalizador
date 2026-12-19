@@ -3,6 +3,7 @@ import os
 import tempfile
 import time
 import unittest
+from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from core import gemini_pool, gemini_usage
@@ -10,8 +11,11 @@ from core import gemini_pool, gemini_usage
 
 class GeminiPoolResilienceTests(unittest.TestCase):
     def setUp(self):
+        self._old_rotation = gemini_pool._INDICE_ROTACION_KEYS
+        gemini_pool._INDICE_ROTACION_KEYS = 0
         self._old_path = gemini_pool._RUTA_ESTADO_COOLDOWN
         self._old_usage_path = gemini_usage.RUTA_USO
+        self._old_events_path = gemini_usage.RUTA_EVENTOS
         self._old_cooldowns = dict(gemini_pool._COOLDOWNS)
         self._old_loaded = gemini_pool._ESTADO_CARGADO
         self._old_state = dict(gemini_pool._ESTADO_GEMINI)
@@ -23,6 +27,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         # Las pruebas mockean la API, por lo que sus contadores nunca deben
         # contaminar el archivo de consumo real del runner.
         gemini_usage.RUTA_USO = os.path.join(self._tmp.name, "usage.json")
+        gemini_usage.RUTA_EVENTOS = os.path.join(self._tmp.name, "requests.jsonl")
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._ESTADO_CARGADO = False
         gemini_pool._ESTADO_GEMINI.update({
@@ -42,6 +47,8 @@ class GeminiPoolResilienceTests(unittest.TestCase):
     def tearDown(self):
         gemini_pool._RUTA_ESTADO_COOLDOWN = self._old_path
         gemini_usage.RUTA_USO = self._old_usage_path
+        gemini_usage.RUTA_EVENTOS = self._old_events_path
+        gemini_pool._INDICE_ROTACION_KEYS = self._old_rotation
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._COOLDOWNS.update(self._old_cooldowns)
         gemini_pool._ESTADO_CARGADO = self._old_loaded
@@ -52,6 +59,23 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         gemini_pool._CACHE_RESPUESTAS.update(self._old_cache)
         gemini_pool._STATS_TOKENS.update(self._old_stats)
         self._tmp.cleanup()
+
+    def test_sdk_hidden_retries_and_continuations_are_disabled(self):
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value.text = "generated"
+        with patch.object(gemini_pool.genai, "Client", return_value=fake_client) as client_ctor, patch.object(
+            gemini_pool, "_registrar_uso"
+        ):
+            result = gemini_pool._llamar_sync(
+                "api-secret", "model-a", "prompt", proyecto="project-a",
+                nombre_variable="GEMINI_API_KEY", motivo="generacion_inicial",
+                inicio=time.perf_counter(),
+            )
+        self.assertEqual(result, "generated")
+        http_options = client_ctor.call_args.kwargs["http_options"]
+        self.assertEqual(http_options.retry_options.attempts, 1)
+        config = fake_client.models.generate_content.call_args.kwargs["config"]
+        self.assertFalse(config.automatic_continuation)
 
     def test_api_key_diagnostics_never_expose_values_and_detect_duplicates(self):
         with patch.dict(os.environ, {
@@ -182,11 +206,52 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self.assertEqual(call.call_args.args[0], "key-two")
 
 
+    def test_key_rotation_is_persisted_between_requests(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one", "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_API_KEY_3": "key-three",
+        }, clear=True), patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a"]), patch.object(
+            gemini_pool, "_llamar_sync", return_value="ok"
+        ):
+            _first, label1 = gemini_pool.consultar_gemini_con_pool("prompt-rotation-1", clave_cache="rotation-1")
+            _second, label2 = gemini_pool.consultar_gemini_con_pool("prompt-rotation-2", clave_cache="rotation-2")
+        self.assertIn("Key #1/3", label1)
+        self.assertIn("Key #2/3", label2)
+        with open(gemini_pool._RUTA_ESTADO_COOLDOWN, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        self.assertEqual(saved["rotation_index"], 2)
+
+    def test_project_mapped_keys_share_the_same_cooldown_identity(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one",
+            "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_PROJECT_MAP": json.dumps({
+                "GEMINI_API_KEY": "project-shared",
+                "GEMINI_API_KEY_2": "project-shared",
+            }),
+        }, clear=True):
+            self.assertEqual(
+                gemini_pool._id_cooldown("key-one", "model-a", "GEMINI_API_KEY"),
+                gemini_pool._id_cooldown("key-two", "model-a", "GEMINI_API_KEY_2"),
+            )
+
+    def test_default_request_budget_stays_at_four_with_six_keys(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one", "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_API_KEY_3": "key-three", "GEMINI_API_KEY_4": "key-four",
+            "GEMINI_API_KEY_5": "key-five", "GEMINI_API_KEY_6": "key-six",
+        }, clear=True), patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), patch.object(
+            gemini_pool, "_llamar_sync", side_effect=RuntimeError("429 RESOURCE_EXHAUSTED RetryInfo {'retryDelay': '60s'}")
+        ) as call:
+            with self.assertRaises(RuntimeError):
+                gemini_pool.consultar_gemini_con_pool("prompt-six-keys")
+        self.assertEqual(call.call_count, 4)
+
     def test_request_budget_tries_all_primary_keys_before_model_fallback(self):
         error = RuntimeError("429 RESOURCE_EXHAUSTED Please retry in 1h0m0s. {'retryDelay': '3600s'}")
         calls = []
 
-        def fake_call(api_key, modelo, *_args):
+        def fake_call(api_key, modelo, *_args, **_kwargs):
             calls.append((api_key, modelo))
             raise error
 
