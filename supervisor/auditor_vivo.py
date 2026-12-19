@@ -33,6 +33,7 @@ from core.scraper_telemetria import (
     ultimo_estado_por_dominio,
     evaluar_rendimiento_intento,
     cargar_evidencias_html,
+    cargar_evidencias_sitemap,
     reconciliar_anomalia_con_delta_sqlite,
 )
 from generador.radiografia import registrar_fallo_sensor
@@ -258,19 +259,24 @@ def _rescatar_scraper(
         max_chars=11000,
         solo_candidatas_producto=True,
     )
+    evidencias_sitemap = cargar_evidencias_sitemap(
+        dominio,
+        max_archivos=2,
+        max_chars=18000,
+    )
     solo_productos = [
         e for e in evidencias_html
         if e.get("product_candidate") and e.get("html")
     ]
-    # Sin HTML de ficha no existe evidencia para reparar el parser. Evita gastar
-    # Gemini en hipótesis de selectores cuando el fallo real puede ser descarga,
-    # sitemap, cola, bloqueo HTTP o descubrimiento de URLs.
-    if not solo_productos:
+    # Sin HTML de ficha ni sitemap cacheado no hay evidencia para reparar.
+    # Un sitemap sí permite una reparación acotada de descubrimiento, validada
+    # offline contra el XML guardado y sin reabrir todo el historial de URLs.
+    if not solo_productos and not evidencias_sitemap:
         log_fn(
             f"[REPARACION BLOQUEADA SIN EVIDENCIA] {dominio}: "
-            f"HTML capturado={len(evidencias_html)}; fichas candidatas=0. "
-            "No se modifica ni relanza el scraper. Revisar descarga/descubrimiento "
-            "de URLs y capturar una ficha real antes de reparar el parser."
+            f"HTML de ficha={len(solo_productos)}; sitemaps XML={len(evidencias_sitemap)}. "
+            "No se modifica ni relanza el scraper. Revisar acceso y capturar una ficha "
+            "o un sitemap real antes de reparar."
         )
         return False
 
@@ -308,6 +314,7 @@ def _rescatar_scraper(
         "log_scraper_completo_relevante": log_scraper,
         "muestras": obtener_muestras_dominio(dominio),
         "evidencia_html_real": evidencias_html,
+        "evidencia_sitemap_real": evidencias_sitemap,
         "codigo_scraper": codigo_actual[:18000],
     }
     huella = hashlib.sha256(
@@ -332,7 +339,8 @@ def _rescatar_scraper(
         log_fn(
             f"[GEMINI DIAGNÓSTICO] {dominio} | modelo={modelo} | "
             f"causa={str(plan.causa_raiz)[:300]} | "
-            f"HTML capturado={len(evidencias_html)} | fichas candidatas={len(solo_productos)}"
+            f"HTML capturado={len(evidencias_html)} | fichas candidatas={len(solo_productos)} | "
+            f"sitemaps XML={len(evidencias_sitemap)}"
         )
         if cierre_en_curso():
             log_fn(f"[AUDITOR] Reparación omitida por cierre de corrida: {dominio}")
@@ -347,6 +355,7 @@ def _rescatar_scraper(
         from supervisor.reparador import (
             aplicar_opcion_reparacion,
             probar_extractor_con_evidencia,
+            probar_descubrimiento_sitemap_con_evidencia,
             relanzar_scraper_en_vivo,
         )
 
@@ -363,12 +372,27 @@ def _rescatar_scraper(
                 log_fn(f"[GEMINI PARCHE RECHAZADO] {dominio} | {solucion.titulo}: {mensaje}")
                 continue
 
-            smoke = probar_extractor_con_evidencia(
-                ruta_sc,
-                dominio,
-                evidencias_html,
-            )
-            if not smoke_test_aprobado(smoke):
+            if solo_productos:
+                smoke = probar_extractor_con_evidencia(
+                    ruta_sc,
+                    dominio,
+                    evidencias_html,
+                )
+                smoke_ok = smoke_test_aprobado(smoke)
+                smoke_tipo = "extractor"
+            else:
+                smoke = probar_descubrimiento_sitemap_con_evidencia(
+                    ruta_sc,
+                    dominio,
+                    evidencias_sitemap,
+                )
+                smoke_ok = bool(
+                    smoke.get("evaluado") is True
+                    and smoke.get("ok") is True
+                    and int(smoke.get("urls_descubiertas") or 0) > 0
+                )
+                smoke_tipo = "sitemap"
+            if not smoke_ok:
                 with open(ruta_sc, "w", encoding="utf-8") as f:
                     f.write(codigo_anterior)
                 estado_smoke = "NO EVALUABLE" if not smoke.get("evaluado") else "FALLIDO"
@@ -380,6 +404,7 @@ def _rescatar_scraper(
                     f"[GEMINI ROLLBACK] {dominio} | {solucion.titulo} | "
                     f"smoke-test={estado_smoke} | "
                     f"productos válidos={smoke.get('productos_validos', 0)} | "
+                    f"URLs sitemap={smoke.get('urls_descubiertas', 0)} | "
                     f"{smoke.get('motivo', '')}. Se restaura el scraper anterior; "
                     "no se relanza ni se reabre el historial de URLs."
                 )
@@ -394,13 +419,18 @@ def _rescatar_scraper(
             cons, lanzado = relanzar_scraper_en_vivo(
                 dominio,
                 limpiar_genericas=limpiar_genericas,
-                reiniciar_historial=True,
+                reiniciar_historial=bool(solo_productos),
             )
             resumen = (
                 f"🧬 Auto-fix ({modelo}) en {dominio}: {solucion.titulo} | "
                 f"{'reiniciado' if lanzado else 'encolado'}; "
-                f"smoke-test=OK ({smoke.get('productos_validos', 0)} productos válidos); "
-                f"se conservaron {cons} registros previos y se reabrió el historial de URLs."
+                f"smoke-test=OK ({smoke.get('productos_validos', 0)} productos válidos; "
+                f"{smoke.get('urls_descubiertas', 0)} URLs sitemap); "
+                + (
+                    f"se conservaron {cons} registros previos y se reabrió el historial de URLs."
+                    if solo_productos else
+                    f"se conservaron {cons} registros previos y el historial de URLs."
+                )
             )
             log_fn(resumen)
             ui_fn("Gemini (Auto-Fix)", resumen)
