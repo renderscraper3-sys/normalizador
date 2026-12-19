@@ -184,22 +184,68 @@ def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: An
         print(f"[QUEUE_LOG_ERROR] {type(exc).__name__}: {str(exc)[:160]}", flush=True)
 
 def _extraer_resumen_html(html: str) -> Dict[str, Any]:
-    title = re.search(r"<title\b[^>]*>(.*?)</title>", html, re.I | re.S)
-    h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", html, re.I | re.S)
+    title = re.search(r"<title\\b[^>]*>(.*?)</title>", html, re.I | re.S)
+    h1 = re.search(r"<h1\\b[^>]*>(.*?)</h1>", html, re.I | re.S)
     product_jsonld = len(re.findall(
-        r'"@type"\s*:\s*(?:\[\s*)?"Product"',
+        r'"@type"\\s*:\\s*(?:\\[\\s*)?"Product"',
         html,
         re.I,
     ))
-    ean_count = len(set(re.findall(r"(?<!\d)\d{8,14}(?!\d)", html)))
+    product_microdata = len(re.findall(
+        r'itemtype\\s*=\\s*["\'][^"\']*Product[^"\']*["\']',
+        html,
+        re.I,
+    ))
+    gtin_itemprop = len(re.findall(
+        r'itemprop\\s*=\\s*["\'][^"\']*(?:gtin|barcode|ean)[^"\']*["\']',
+        html,
+        re.I,
+    ))
+    og_product = bool(re.search(
+        r'<meta\\b[^>]*property\\s*=\\s*["\']og:type["\'][^>]*content\\s*=\\s*["\']product["\']',
+        html,
+        re.I,
+    ))
+    product_meta = og_product or bool(re.search(
+        r'<meta\\b[^>]*(?:property|name)\\s*=\\s*["\']product:(?:price:amount|brand|availability)["\']',
+        html,
+        re.I,
+    ))
+    ean_count = len(set(re.findall(r"(?<!\\d)\\d{8,14}(?!\\d)", html)))
+
     def texto(match):
-        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", match.group(1))).strip()[:160] if match else ""
+        return re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", " ", match.group(1))).strip()[:160] if match else ""
+
     return {
         "title": texto(title),
         "h1": texto(h1),
         "product_jsonld": product_jsonld,
+        "product_microdata": product_microdata,
+        "gtin_itemprop": gtin_itemprop,
+        "product_meta": product_meta,
         "ean_like_values": ean_count,
     }
+
+
+def _es_candidata_producto(meta: Dict[str, Any], path: str) -> bool:
+    """Evita marcar home, categorías y cuenta como fichas por EANs de grillas."""
+    if not isinstance(meta, dict):
+        return False
+    parece_producto_url = bool(re.search(
+        r"/(?:producto|product|articulo|item|p)/|/(?:producto|product|articulo)-",
+        str(path or "").lower(),
+    ))
+    return bool(
+        int(meta.get("product_jsonld") or 0) > 0
+        or int(meta.get("product_microdata") or 0) > 0
+        or bool(meta.get("product_meta"))
+        or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")))
+        or (
+            parece_producto_url
+            and bool(meta.get("h1"))
+            and int(meta.get("ean_like_values") or 0) > 0
+        )
+    )
 
 
 def _resumir_xml_sitemap(contenido: str) -> Dict[str, Any]:
@@ -284,17 +330,7 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
             CONTADORES["sitemap_responses"] += 1
             CONTADORES["sitemap_locations"] += int(sitemap_meta.get("sitemap_loc_count") or 0)
 
-        parece_producto_url = bool(re.search(
-            r"/(?:producto|product|articulo|item|p)/|/(?:producto|product|articulo)-",
-            path,
-        ))
-        candidata = bool(
-            html and (
-                meta.get("product_jsonld", 0) > 0
-                or (parece_producto_url and (meta.get("h1") or meta.get("ean_like_values", 0)))
-                or (meta.get("ean_like_values", 0) > 0 and meta.get("h1"))
-            )
-        )
+        candidata = bool(html and _es_candidata_producto(meta, path))
         snapshot_file = ""
         if html:
             CONTADORES["html_responses"] += 1
@@ -325,6 +361,9 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
                     "content_type": content_type,
                     "product_candidate": candidata,
                     "product_jsonld": int(meta.get("product_jsonld", 0)),
+                    "product_microdata": int(meta.get("product_microdata", 0)),
+                    "gtin_itemprop": int(meta.get("gtin_itemprop", 0)),
+                    "product_meta": bool(meta.get("product_meta")),
                     "html_chars": len(html),
                     "title": meta.get("title", ""),
                     "h1": meta.get("h1", ""),
@@ -372,6 +411,8 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
             "title": meta.get("title", ""),
             "h1": meta.get("h1", ""),
             "product_jsonld": int(meta.get("product_jsonld", 0)),
+            "product_microdata": int(meta.get("product_microdata", 0)),
+            "gtin_itemprop": int(meta.get("gtin_itemprop", 0)),
             "product_candidate": candidata,
             **sitemap_meta,
         })
