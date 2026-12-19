@@ -96,7 +96,7 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin/gtin8/gtin12/gtin13/gtin14, "
             "barcode o el nodo explícito cercano al EAN. Si un campo GTIN contiene una lista o varios códigos "
             "separados por coma, punto y coma o espacios, separa y valida cada candidato individualmente; "
-            "devuelve un registro por EAN real/variante. No valides el texto combinado ni uses SKU como EAN/fallback. "
+            "devuelve un registro por EAN real/variante. No valides el texto combinado. No uses SKU como EAN/fallback. "
             "No tomes códigos de productos vecinos, grillas ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
         )
     if "CAT1_ES_NOMBRE_DE_PRODUCTO" in texto or "CAT2_ES_NOMBRE_DE_PRODUCTO" in texto:
