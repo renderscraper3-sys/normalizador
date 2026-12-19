@@ -422,6 +422,24 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(resumen["deques_no_url"], 1)
             self.assertEqual(resumen["elementos_no_url_observados"], 2)
 
+    def test_product_candidate_detection_ignores_eans_from_home_and_category_grids(self):
+        self.assertFalse(scraper_runner._es_candidata_producto(
+            {"h1": "Juguetería y librería online", "ean_like_values": 29},
+            "/",
+        ))
+        self.assertFalse(scraper_runner._es_candidata_producto(
+            {"h1": "Mi cuenta", "ean_like_values": 17},
+            "/mi-cuenta/",
+        ))
+        self.assertTrue(scraper_runner._es_candidata_producto(
+            {"h1": "Pack Talonario", "ean_like_values": 29},
+            "/producto/pack-talonario/",
+        ))
+        self.assertTrue(scraper_runner._es_candidata_producto(
+            {"product_microdata": 1, "h1": "Producto"},
+            "/catalogo/item-123/",
+        ))
+
     def test_sitemap_xml_summary_supports_namespaced_loc_elements(self):
         xml = (
             '<s:sitemapindex xmlns:s="http://www.sitemaps.org/schemas/sitemap/0.9">'
