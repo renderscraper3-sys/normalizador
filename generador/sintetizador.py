@@ -402,6 +402,100 @@ def construir_contexto_memoria_compacto(plataforma: str, radiografia: Dict[str, 
     }, ensure_ascii=False, separators=(",", ":")))
     return "\n\n".join(bloques)[:9000]
 
+def compactar_radiografia_para_prompt(radiografia: Dict[str, Any]) -> Dict[str, Any]:
+    """Reduce redundancia sin eliminar señales críticas para extracción y diagnóstico."""
+    rad = radiografia if isinstance(radiografia, dict) else {}
+
+    def lista(valor: Any, limite: int) -> list:
+        return valor[:limite] if isinstance(valor, list) else []
+
+    def mapa(valor: Any, limite: int) -> dict:
+        return dict(list(valor.items())[:limite]) if isinstance(valor, dict) else {}
+
+    def texto(valor: Any, limite: int) -> str:
+        return re.sub(r"\s+", " ", str(valor or "")).strip()[:limite]
+
+    muestras = []
+    for muestra in lista(rad.get("muestras_evidencia"), 3):
+        if not isinstance(muestra, dict):
+            continue
+        muestras.append({
+            "url": texto(muestra.get("url"), 240),
+            "h1": [texto(x, 140) for x in lista(muestra.get("h1"), 2)],
+            "json_ld": [texto(x, 1000) for x in lista(muestra.get("json_ld"), 2)],
+            "meta_producto": mapa(muestra.get("meta_producto"), 16),
+            "itemprop": lista(muestra.get("itemprop"), 24),
+            "data_atributos": lista(muestra.get("data_atributos"), 24),
+            "clases_producto": lista(muestra.get("clases_producto"), 24),
+            "assets_cms": lista(muestra.get("assets_cms"), 8),
+            "breadcrumbs": [texto(x, 280) for x in lista(muestra.get("breadcrumbs"), 2)],
+        })
+
+    estructurada = {}
+    bloque = rad.get("evidencia_estructurada")
+    if isinstance(bloque, dict):
+        for url, evidencia in list(bloque.items())[:3]:
+            if not isinstance(evidencia, dict):
+                continue
+            extruct = evidencia.get("extruct") or {}
+            scrapling = evidencia.get("scrapling") or {}
+            estructurada[texto(url, 240)] = {
+                "interpretacion": texto(evidencia.get("interpretacion"), 80),
+                "ean_like_values": lista(evidencia.get("ean_like_values"), 12),
+                "extruct": {
+                    "formatos_detectados": lista(extruct.get("formatos_detectados"), 8),
+                    "productos": lista(extruct.get("productos"), 3),
+                    "error": texto(extruct.get("error"), 140),
+                },
+                "scrapling": {
+                    "title": texto(scrapling.get("title"), 180),
+                    "headings": [texto(x, 140) for x in lista(scrapling.get("headings"), 5)],
+                    "meta_producto": mapa(scrapling.get("meta_producto"), 14),
+                    "atributos_producto": lista(scrapling.get("atributos_producto"), 20),
+                    "nodos_candidatos": [texto(x, 300) for x in lista(scrapling.get("nodos_candidatos"), 4)],
+                    "error": texto(scrapling.get("error"), 140),
+                },
+            }
+
+    sitemap = rad.get("sitemap_info") or {}
+    huella = rad.get("huella_infraestructura") or {}
+    return {
+        "dominio": texto(rad.get("dominio"), 180),
+        "base_url": texto(rad.get("base_url"), 240),
+        "plataforma_detectada": texto(rad.get("plataforma_detectada"), 100),
+        "url_muestra_1": texto(rad.get("url_muestra_1"), 300),
+        "todas_urls_muestra_conocidas": lista(rad.get("todas_urls_muestra_conocidas"), 8),
+        "ean_esperado_muestra_1": texto(rad.get("ean_esperado_muestra_1"), 32),
+        "producto_referencia": texto(rad.get("producto_referencia"), 180),
+        "http_status": rad.get("http_status"),
+        "content_type": texto(rad.get("content_type"), 100),
+        "url_final": texto(rad.get("url_final"), 300),
+        "html_chars": rad.get("html_chars"),
+        "ean_ref_presente_html": bool(rad.get("ean_ref_presente_html")),
+        "muestras_probadas": lista(rad.get("muestras_probadas"), 6),
+        "muestras_evidencia": muestras,
+        "evidencia_estructurada": estructurada,
+        "huella_infraestructura": {
+            "id": texto(huella.get("id"), 40),
+            "senales": lista(huella.get("senales"), 32),
+            "muestras": huella.get("muestras"),
+            "confianza": texto(huella.get("confianza"), 24),
+        },
+        "h1": [texto(x, 160) for x in lista(rad.get("h1"), 3)],
+        "meta_tags": mapa(rad.get("meta_tags"), 20),
+        "json_ld_blocks": [texto(x, 1400) for x in lista(rad.get("json_ld_blocks"), 2)],
+        "breadcrumbs_html": [texto(x, 900) for x in lista(rad.get("breadcrumbs_html"), 2)],
+        "nodos_marca_ean_html": [texto(x, 340) for x in lista(rad.get("nodos_marca_ean_html"), 8)],
+        "contexto_codigo_alrededor_ean": [texto(x, 800) for x in lista(rad.get("contexto_codigo_alrededor_ean"), 2)],
+        "links_internos_muestra": [texto(x, 300) for x in lista(rad.get("links_internos_muestra"), 12)],
+        "sitemap_info": {
+            "sitemaps_detectados": lista(sitemap.get("sitemaps_detectados"), 6),
+            "urls_ejemplo_sitemap": lista(sitemap.get("urls_ejemplo_sitemap"), 8),
+            "total_urls_estimadas_sitemap": sitemap.get("total_urls_estimadas_sitemap"),
+        },
+    }
+
+
 def parsear_respuesta_delimitada(texto_raw: str) -> Tuple[str, str, str]:
     m_est = re.search(r"===ESTRATEGIA===\s*(.*?)\s*===ANALISIS===", texto_raw, flags=re.DOTALL)
     m_ana = re.search(r"===ANALISIS===\s*(.*?)\s*===CODIGO===", texto_raw, flags=re.DOTALL)
@@ -453,7 +547,9 @@ def generar_codigo_scraper(
             "No elimines capacidades existentes salvo que demuestres que son incorrectas.\n"
             "CODIGO_ANTERIOR:\n" + codigo_anterior
         )
-    partes.append(f"RADIOGRAFIA:\n{json.dumps(radiografia, ensure_ascii=False, separators=(',', ':'))}")
+    radiografia_prompt = compactar_radiografia_para_prompt(radiografia)
+    radiografia_json = json.dumps(radiografia_prompt, ensure_ascii=False, separators=(",", ":"))
+    partes.append(f"RADIOGRAFIA (evidencia compactada, señales críticas preservadas):\n{radiografia_json}")
     if feedback_error:
         partes.append(
             "CORRECCIÓN SOBRE FALLO ANTERIOR (debe lograr >=10 productos válidos y únicos con --max-productos 10):\n"
@@ -463,6 +559,14 @@ def generar_codigo_scraper(
         )
 
     prompt = "\n\n".join(partes)
+    radiografia_original_chars = len(json.dumps(radiografia, ensure_ascii=False, separators=(",", ":")))
+    print(
+        f"     -> [PROMPT] caracteres={len(prompt)} "
+        f"radiografia_original={radiografia_original_chars} "
+        f"radiografia_compactada={len(radiografia_json)} "
+        f"reduccion_radiografia={max(0, 100 - int(len(radiografia_json) * 100 / max(1, radiografia_original_chars)))}%",
+        flush=True,
+    )
     # La caché depende del prompt completo: los cambios de memoria/radiografía la invalidan.
     huella_prompt = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
     clave_cache = "" if feedback_error else (
