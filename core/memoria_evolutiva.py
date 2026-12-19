@@ -273,6 +273,18 @@ def registrar_error_recurrente(
     guardar_estado_cloud("memoria_patrones", data)
     return clave
 
+def _es_fallo_http_transitorio_generacion(detalle: object) -> bool:
+    """Detecta rate limits/errores gateway del sitio; no son fallos del parser."""
+    texto = str(detalle or "").upper()
+    patrones = (
+        r"HTTPERROR\s*:\s*(?:429|502|503|504)\b",
+        r"HTTP\s*[:=]?\s*(?:429|502|503|504)\b",
+        r"STATUS(?:_CODE)?\s*[:=]\s*(?:429|502|503|504)\b",
+        r"\b(?:429 CLIENT ERROR|502 SERVER ERROR|503 SERVER ERROR|504 SERVER ERROR)\b",
+    )
+    return any(re.search(patron, texto) for patron in patrones)
+
+
 def registrar_fallo_generacion(
     progreso: Dict[str, Any],
     dominio: str,
@@ -281,13 +293,15 @@ def registrar_fallo_generacion(
     huella_infraestructura: Optional[Dict[str, Any]] = None,
     max_intentos: int = 3,
 ) -> Dict[str, Any]:
-    """Difiere fallos por dominio; una tienda no interrumpe el lote completo."""
+    """Difiere fallos; los bloqueos HTTP temporales no consumen intentos ni cuarentena."""
     host = str(dominio or "").strip().lower().removeprefix("www.")
     if not host:
         raise ValueError("Se requiere dominio para registrar un fallo de generación.")
     fallos = progreso.setdefault("generacion_fallida", {})
     previo = fallos.get(host, {}) if isinstance(fallos.get(host), dict) else {}
-    intentos = int(previo.get("intentos", 0)) + 1
+    transitorio = _es_fallo_http_transitorio_generacion(detalle)
+    fallos_transitorios = int(previo.get("fallos_transitorios", 0) or 0)
+    intentos = int(previo.get("intentos", 0) or 0) + (0 if transitorio else 1)
     registro = {
         "dominio": host,
         "plataforma": str(plataforma or "GENERAL"),
@@ -299,6 +313,21 @@ def registrar_fallo_generacion(
     reabierto_por_version = int(previo.get("reabierto_por_version", 0) or 0)
     if reabierto_por_version:
         registro["reabierto_por_version"] = reabierto_por_version
+    if transitorio:
+        fallos_transitorios += 1
+        espera = min(7200, 900 * (2 ** min(3, fallos_transitorios - 1)))
+        registro.update({
+            "transitorio": True,
+            "fallos_transitorios": fallos_transitorios,
+            "reintento_despues_epoch": time.time() + espera,
+        })
+        fallos[host] = registro
+        return {
+            "estado": "DIFERIDA_TEMPORAL",
+            "intentos": intentos,
+            "dominio": host,
+            "retry_after_seconds": espera,
+        }
     if intentos >= max(1, int(max_intentos)):
         progreso.setdefault("scrapers_cuarentena", {})[host] = {
             "motivo": "Generación fallida en varios workflows; requiere nueva evidencia o revisión.",
