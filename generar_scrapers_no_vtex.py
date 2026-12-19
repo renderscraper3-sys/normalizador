@@ -21,6 +21,7 @@ from core.generation_resilience import (
     construir_feedback_generacion,
     cargar_contexto_reparacion_persistida,
     es_error_gemini_transitorio,
+    es_fallo_acceso_no_reparable_en_ciclo,
 )
 from core.pipeline_continuation import escribir_estado_continuacion
 from core.procesos import gestionar_cola_slots, quitar_www, slug_dominio
