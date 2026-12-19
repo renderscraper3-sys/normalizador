@@ -134,6 +134,45 @@ def cargar_evidencias_html(
     return evidencias
 
 
+def cargar_evidencias_sitemap(
+    dominio: str,
+    base_dir: Optional[str] = None,
+    run_id: Optional[str] = None,
+    max_archivos: int = 2,
+    max_chars: int = 18000,
+) -> List[Dict[str, Any]]:
+    """Carga sitemaps XML capturados por el runner, sin requests nuevas."""
+    estado = ultimo_estado_por_dominio(base_dir, run_id).get(normalizar_dominio(dominio))
+    if not estado:
+        return []
+    directorio = Path(str(estado.get("_directorio_intento") or ""))
+    evidencias: List[Dict[str, Any]] = []
+    for item in reversed(estado.get("snapshots") or []):
+        if not isinstance(item, dict) or item.get("snapshot_kind") != "sitemap":
+            continue
+        nombre = str(item.get("file") or "")
+        if not nombre or Path(nombre).name != nombre:
+            continue
+        try:
+            xml = (directorio / nombre).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        evidencias.append({
+            "url": str(item.get("url") or ""),
+            "http_status": item.get("http_status"),
+            "content_type": str(item.get("content_type") or ""),
+            "sitemap_type": str(item.get("sitemap_type") or "xml_desconocido"),
+            "sitemap_loc_count": int(item.get("sitemap_loc_count") or 0),
+            "sitemap_child_count": int(item.get("sitemap_child_count") or 0),
+            "sitemap_url_count": int(item.get("sitemap_url_count") or 0),
+            "sitemap_loc_samples": list(item.get("sitemap_loc_samples") or [])[:8],
+            "xml": xml[:max_chars],
+        })
+        if len(evidencias) >= max_archivos:
+            break
+    return evidencias
+
+
 def limpiar_url_para_log(url: str) -> str:
     try:
         partes = urlsplit(str(url or ""))
