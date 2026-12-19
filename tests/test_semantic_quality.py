@@ -67,6 +67,33 @@ class ProductPageEvidenceTests(unittest.TestCase):
         producto["cat1"] = "Temporada de verano"
         self.assertIn("CAT1_SIN_EVIDENCIA_EN_TAXONOMIA_DE_FICHA", validar_campos_contra_evidencia(producto,evidencia))
 
+    def test_product_name_in_terminal_breadcrumb_is_not_a_category(self):
+        producto = {
+            "marca": "CONGRESO - ANGEL ESTRADA",
+            "cat1": "Talonarios de Facturas",
+            "cat2": "Pack Talonario Recibi Congreso 40 Hojas 10 Unidades Chico",
+        }
+        evidencia = {
+            "h1": "Pack Talonario Recibi Congreso 40 Hojas 10 Unidades Chico",
+            "jsonld_product_names": ["Pack Talonario Recibi Congreso 40 Hojas 10 Unidades Chico"],
+            "jsonld_products": [{
+                "name": "Pack Talonario Recibi Congreso 40 Hojas 10 Unidades Chico",
+                "brand": "CONGRESO - ANGEL ESTRADA",
+                "category": "",
+            }],
+            "product_breadcrumbs": [
+                "Inicio",
+                "Talonarios de Facturas",
+                "Pack Talonario Recibi Congreso 40 Hojas 10 Unidades Chico",
+            ],
+        }
+        motivos = validar_campos_contra_evidencia(producto, evidencia)
+        self.assertIn("CAT2_ES_NOMBRE_DE_PRODUCTO", motivos)
+        self.assertIn("CAT2_SIN_EVIDENCIA_EN_TAXONOMIA_DE_FICHA", motivos)
+
+        producto["cat2"] = "Talonarios de Facturas"
+        self.assertEqual(validar_campos_contra_evidencia(producto, evidencia), [])
+
     def test_rejects_brand_and_category_without_product_page_evidence(self):
         producto = {"marca":"Tienda Mitre","cat1":"Ofertas","cat2":"Shampoo"}
         motivos = validar_campos_contra_evidencia(producto, {"jsonld_products":[], "product_breadcrumbs":[]})
