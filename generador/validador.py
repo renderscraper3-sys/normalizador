@@ -701,6 +701,8 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
         pagina = {
             "url": str(item.get("url") or "")[:180],
             "http": int(item.get("http_status") or 0),
+            "content_type": str(item.get("content_type") or "")[:100],
+            "snapshot_kind": str(item.get("snapshot_kind") or "html"),
             "title": str(item.get("title") or "")[:120],
             "h1": str(item.get("h1") or "")[:120],
             "product_candidate": bool(item.get("product_candidate")),
@@ -708,6 +710,16 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
             "ean_like_detectados": int(item.get("ean_like_values") or 0),
             "html_chars": int(item.get("html_chars") or 0),
         }
+        if pagina["snapshot_kind"] == "sitemap":
+            pagina.update({
+                "sitemap_type": str(item.get("sitemap_type") or "xml_desconocido"),
+                "sitemap_loc_count": int(item.get("sitemap_loc_count") or 0),
+                "sitemap_child_count": int(item.get("sitemap_child_count") or 0),
+                "sitemap_url_count": int(item.get("sitemap_url_count") or 0),
+                "sitemap_loc_samples": list(item.get("sitemap_loc_samples") or [])[:8],
+            })
+            snapshots.append(pagina)
+            continue
         ruta = os.path.abspath(os.path.join(telemetry_dir, nombre))
         if os.path.dirname(ruta) == os.path.abspath(telemetry_dir) and analizar_html_producto:
             try:
