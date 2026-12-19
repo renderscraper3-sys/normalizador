@@ -559,7 +559,12 @@ def generar_codigo_scraper(
         )
 
     prompt = "\n\n".join(partes)
-    radiografia_original_chars = len(json.dumps(radiografia, ensure_ascii=False, separators=(",", ":")))
+    # Las muestras HTML crudas son solo para el laboratorio local y no cuentan
+    # como contexto ni se serializan en métricas del prompt.
+    radiografia_medible = {
+        k: v for k, v in radiografia.items() if k != "_muestras_html_offline"
+    }
+    radiografia_original_chars = len(json.dumps(radiografia_medible, ensure_ascii=False, separators=(",", ":")))
     print(
         f"     -> [PROMPT] caracteres={len(prompt)} "
         f"radiografia_original={radiografia_original_chars} "

@@ -543,3 +543,13 @@ El contexto anterior se usa solo entre intentos de corrección del mismo ciclo; 
 Los sitemaps pueden estar anidados. El contrato de generación exige recorrer recursivamente los `sitemapindex`, deduplicar archivos, resolver URLs relativas y limitar el recorrido al host del comercio. Se aplican límites de profundidad y cantidad de archivos para evitar bucles o rastreos descontrolados. Las URLs de un `urlset` se incorporan al crawler sin asumir que todas las fichas contienen literalmente `/producto/` en su ruta.
 
 Estos controles son requisitos del código generado, no evidencia de que Gemini ya los haya implementado correctamente. La verificación debe observar el scraper generado, sus requests, los EAN únicos persistidos y el resultado del smoke-test.
+
+ 
+### Laboratorio offline de cobertura de fichas
+
+Durante la radiografía se conservan temporalmente, en memoria local, hasta seis respuestas HTML de fichas de la misma tienda junto con sus EAN de referencia. Después de comprobar el extractor principal, el validador ejecuta `extraer_producto(url, html)` sobre esas muestras ya descargadas y mide cuántas producen un producto válido y cuántas recuperan el EAN esperado.
+
+- El laboratorio no realiza requests adicionales, no inicia otro crawler y no consume llamadas ni tokens de Gemini.
+- El HTML crudo se mantiene en una clave interna de la radiografía que el compactador de prompts no admite. Tampoco se incluye en la medición de tamaño del prompt.
+- El resultado es diagnóstico y se muestra en los logs y en el resultado de validación. Una variación entre fichas no provoca por sí sola el rechazo del scraper: el smoke-test principal, la validación GS1, la calidad semántica, la paginación y el mínimo de **10 productos válidos** siguen siendo los gates de aprobación.
+- Las fichas no descargadas o sin EAN de referencia no se presentan como coincidencias de EAN; el porcentaje de coincidencia usa únicamente las muestras con un EAN GS1 de referencia válido.

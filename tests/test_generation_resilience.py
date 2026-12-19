@@ -8,6 +8,7 @@ from core.generation_resilience import (
     es_error_gemini_transitorio,
 )
 from generador.validador import (
+    auditar_cobertura_muestras_offline,
     construir_diagnostico_crawl,
     verificar_codigo_soporte_paginacion,
 )
@@ -140,6 +141,72 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertIn("7791234567896", pagina["ean_ejemplos"])
         self.assertEqual(pagina["productos_estructurados"][0]["name"], "Crema facial")
         self.assertEqual(diagnostico["cola"]["pendientes"], 12)
+
+
+    def test_offline_sample_lab_measures_multiple_cached_pages(self):
+        class FakeScraper:
+            @staticmethod
+            def extraer_producto(url, html):
+                return {"ean": "4006381333931"}
+
+        from unittest.mock import patch
+        muestras = [
+            {"url": "https://shop.example/one", "ean_esperado": "4006381333931", "html": "cached one"},
+            {"url": "https://shop.example/two", "ean_esperado": "4006381333931", "html": "cached two"},
+        ]
+        with patch("generador.validador._validar_dict_producto", return_value=(True, "")) as validar:
+            resultado = auditar_cobertura_muestras_offline(FakeScraper, muestras)
+        self.assertEqual(resultado["muestras"], 2)
+        self.assertEqual(resultado["con_producto_valido"], 2)
+        self.assertEqual(resultado["ean_coincidente"], 2)
+        self.assertEqual(resultado["muestras_con_ean_referencia"], 2)
+        self.assertEqual(resultado["ean_coincidente_pct"], 100.0)
+        self.assertEqual(resultado["cobertura_pct"], 100.0)
+        self.assertEqual(validar.call_count, 2)
+
+    def test_offline_sample_lab_distinguishes_valid_product_from_reference_ean_match(self):
+        class FakeScraper:
+            @staticmethod
+            def extraer_producto(url, html):
+                return {"ean": "4006381333931"}
+
+        from unittest.mock import patch
+        with patch("generador.validador._validar_dict_producto", return_value=(True, "")):
+            resultado = auditar_cobertura_muestras_offline(
+                FakeScraper,
+                [{"url": "https://shop.example/other", "ean_esperado": "5901234123457", "html": "cached"}],
+            )
+        self.assertEqual(resultado["con_producto_valido"], 1)
+        self.assertEqual(resultado["ean_coincidente"], 0)
+        self.assertEqual(resultado["muestras_con_ean_referencia"], 1)
+        self.assertEqual(resultado["ean_coincidente_pct"], 0.0)
+        self.assertIn("EAN de referencia no extraído", resultado["resultados"][0]["error"])
+
+    def test_compact_radiography_never_includes_cached_raw_html(self):
+        from generador.sintetizador import compactar_radiografia_para_prompt
+        radiografia = {
+            "dominio": "shop.example",
+            "_muestras_html_offline": [{
+                "url": "https://shop.example/a",
+                "ean_esperado": "4006381333931",
+                "html": "PRIVATE_RAW_HTML_SENTINEL",
+            }],
+        }
+        compactada = compactar_radiografia_para_prompt(radiografia)
+        self.assertNotIn("PRIVATE_RAW_HTML_SENTINEL", repr(compactada))
+        self.assertNotIn("_muestras_html_offline", compactada)
+
+    def test_offline_sample_lab_reports_extractor_exceptions(self):
+        class FakeScraper:
+            @staticmethod
+            def extraer_producto(url, html):
+                raise RuntimeError("selector ausente")
+        resultado = auditar_cobertura_muestras_offline(
+            FakeScraper,
+            [{"url": "https://shop.example/a", "ean_esperado": "", "html": "<html/>"}],
+        )
+        self.assertEqual(resultado["con_producto_valido"], 0)
+        self.assertIn("selector ausente", resultado["resultados"][0]["error"])
 
     def test_validator_accepts_aliases_of_same_deque(self):
         source = '''

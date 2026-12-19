@@ -473,5 +473,16 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
         "contexto_codigo_alrededor_ean": ventanas_ean,
         "links_internos_muestra": links_internos,
         "sitemap_info": obtener_pistas_sitemap(base_url),
+        # Uso interno exclusivo del laboratorio offline; el compactador de Gemini
+        # no incluye esta clave y el HTML nunca forma parte del prompt.
+        "_muestras_html_offline": [
+            {
+                "url": str(muestra.get("url") or ""),
+                "ean_esperado": re.sub(r"\D", "", str(muestra.get("ean") or "")),
+                "html": html_muestras[str(muestra.get("url") or "")],
+            }
+            for muestra in muestras[:6]
+            if str(muestra.get("url") or "") in html_muestras
+        ],
     }
     return url_muestra, html_raw, radiografia

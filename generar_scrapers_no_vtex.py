@@ -99,7 +99,9 @@ def registrar_incidente_y_salir(
         "url_muestra": url_muestra,
         "error_detalle": error_detalle,
         "logs_ejecucion": logs_ejecucion[-1800:],
-        "radiografia_compacta": radiografia,
+        "radiografia_compacta": {
+            k: v for k, v in radiografia.items() if k != "_muestras_html_offline"
+        },
     }
     with open(INCIDENTE_FILE, "w", encoding="utf-8") as f:
         json.dump(incidente, f, ensure_ascii=False, indent=2)
@@ -261,7 +263,9 @@ def main() -> None:
         if retest_parche:
             print("  -> Re-testeando scraper parcheado por Guardián...", flush=True)
             ok, msg, muestras_db, logs_run, duracion_ok = validar_scraper_en_vivo(
-                ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"), contexto_respuesta=radiografia
+                ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"),
+                contexto_respuesta=radiografia,
+                muestras_html_offline=radiografia.get("_muestras_html_offline")
             )
         else:
             ok, msg, muestras_db, logs_run = False, "", [], ""
@@ -345,7 +349,9 @@ def main() -> None:
 
                 print(f"  -> Validando >= {MIN_PRODUCTOS_VALIDACION} productos + paginación...", flush=True)
                 ok, msg, muestras_db, logs_run, duracion_ok = validar_scraper_en_vivo(
-                    ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"), contexto_respuesta=radiografia
+                    ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"),
+                    contexto_respuesta=radiografia,
+                    muestras_html_offline=radiografia.get("_muestras_html_offline")
                 )
                 if ok:
                     print(f"     [VALIDADO] {msg}", flush=True)
