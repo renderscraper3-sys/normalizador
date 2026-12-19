@@ -145,14 +145,17 @@ def _append_event(event: dict[str, Any], prompt: str = "") -> None:
     carpeta = os.path.dirname(os.path.abspath(RUTA_EVENTOS))
     os.makedirs(carpeta, exist_ok=True)
     event = dict(event)
-    if prompt and os.getenv("GEMINI_LOG_PROMPTS", "0").strip().lower() in {"1", "true", "yes", "si"}:
+    log_content = os.getenv("GEMINI_LOG_PROMPTS", "0").strip().lower() in {"1", "true", "yes", "si"}
+    if prompt and log_content:
         safe_prompt = _redact_text(prompt)
         event["prompt_text"] = safe_prompt[:MAX_PROMPT_LOG_CHARS]
         event["prompt_truncated"] = len(safe_prompt) > MAX_PROMPT_LOG_CHARS
-    if event.get("response_text"):
+    if event.get("response_text") and log_content:
         safe_response = _redact_text(event["response_text"])
         event["response_text"] = safe_response[:MAX_PROMPT_LOG_CHARS]
         event["response_truncated"] = len(safe_response) > MAX_PROMPT_LOG_CHARS
+    else:
+        event.pop("response_text", None)
     if event.get("error"):
         event["error"] = _redact_text(event["error"])[:1200]
     line = json.dumps(event, ensure_ascii=False, separators=(",", ":"))
