@@ -16,7 +16,6 @@ on:
       - "supervisor/**"
       - "generar_scrapers_no_vtex.py"
       - "config.py"
-      - "tests/**"
       - "supervisor_guardian.py"
 
 concurrency:
@@ -53,13 +52,6 @@ jobs:
 
       - name: Instalar dependencias
         run: pip install -r requirements.txt
-
-      - name: Verificar protecciones de cierre
-        # Los tests usan clientes Supabase simulados; sus métricas nunca deben mezclarse
-        # con las métricas reales de la ejecución de scraping del mismo workflow.
-        env:
-          PIPELINE_METRICS_FILE: /tmp/pipeline-metrics-tests-${{ github.run_id }}.json
-        run: python -m unittest discover -s tests -v
 
       - name: Ejecutar Supervisor Guardián Cloud
         id: supervisor

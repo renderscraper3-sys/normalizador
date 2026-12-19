@@ -246,6 +246,29 @@ def calcular_score_conveniencia(tienda: Dict[str, Any], memoria: Dict[str, Any])
     return score, ", ".join(razones)
 
 
+
+def ordenar_pendientes_por_fallos(
+    evaluadas: List[Tuple[int, str, Dict[str, Any]]],
+    fallos_generacion: Dict[str, Any] | None = None,
+) -> List[Tuple[int, str, Dict[str, Any]]]:
+    """Prioriza tiendas nunca intentadas y difiere las que fallaron recientemente.
+
+    No descarta ni pone en cuarentena una tienda: evita que un dominio con
+    validaciones lentas monopolice el primer lugar de cada workflow cloud.
+    Entre tiendas ya fallidas, atiende primero la que menos intentos acumula.
+    """
+    fallos = fallos_generacion if isinstance(fallos_generacion, dict) else {}
+
+    def clave(item: Tuple[int, str, Dict[str, Any]]) -> tuple:
+        score, _motivo, tienda = item
+        dominio = quitar_www(str(tienda.get("dominio") or ""))
+        registro = fallos.get(dominio, {})
+        intentos = int(registro.get("intentos", 0) or 0) if isinstance(registro, dict) else 0
+        return (intentos > 0, intentos, -int(score), dominio)
+
+    return sorted(evaluadas, key=clave)
+
+
 def obtener_pendientes_ordenadas(
     todas_tiendas: List[Dict[str, Any]],
     memoria: Dict[str, Any],
@@ -333,7 +356,19 @@ def obtener_pendientes_ordenadas(
         flush=True,
     )
 
-    evaluadas.sort(key=lambda x: x[0], reverse=True)
+    fallos_generacion = progreso.get("generacion_fallida", {})
+    evaluadas = ordenar_pendientes_por_fallos(evaluadas, fallos_generacion)
+    con_fallos = sum(
+        1 for _score, _motivo, tienda in evaluadas
+        if quitar_www(str(tienda.get("dominio") or "")) in fallos_generacion
+    )
+    print(
+        f"[TRIAJE GENERACIÓN] elegibles={len(evaluadas)} | "
+        f"con_intentos_previos={con_fallos} | "
+        f"sin_intentos={len(evaluadas) - con_fallos}. "
+        "Se priorizan dominios sin fallos previos para evitar monopolio de la cola.",
+        flush=True,
+    )
     return evaluadas
 
 
