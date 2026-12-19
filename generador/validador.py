@@ -856,6 +856,15 @@ def validar_scraper_en_vivo(
         if not hasattr(mod, "extraer_producto"):
             return False, "Falta def extraer_producto(url, html).", [], "", 0
 
+        # Ejecutar primero el laboratorio para que también aporte evidencia cuando
+        # el extractor falla en la ficha principal y hay otras fichas cacheadas.
+        cobertura_offline = auditar_cobertura_muestras_offline(mod, muestras_html_offline)
+        lab_detalle = ""
+        if cobertura_offline["muestras"]:
+            lab_json = json.dumps(cobertura_offline, ensure_ascii=False, separators=(",", ":"))
+            lab_detalle = " | LAB_OFFLINE=" + lab_json
+            print("[LAB OFFLINE] " + lab_json, flush=True)
+
         res = mod.extraer_producto(url_muestra, html_muestra)
         if isinstance(res, dict):
             candidatos = [res]
@@ -868,7 +877,7 @@ def validar_scraper_en_vivo(
             detalle = diagnosticar_extraccion_vacia(
                 url_muestra, html_muestra, ean_esperado, contexto_respuesta
             )
-            return False, detalle, [], "", 0
+            return False, detalle + lab_detalle, [], "", 0
 
         algun_ok = False
         ultimo_err = "Producto inválido en url_muestra_1."
@@ -884,7 +893,7 @@ def validar_scraper_en_vivo(
             ultimo_err = err_item
 
         if not algun_ok:
-            return False, ultimo_err, [], "", 0
+            return False, ultimo_err + lab_detalle, [], "", 0
 
         esperado = validar_ean_gs1(ean_esperado) if ean_esperado else None
         if esperado:
@@ -898,20 +907,10 @@ def validar_scraper_en_vivo(
                 )
                 return False, (
                     f"EAN_REFERENCE_MISMATCH: la ficha debía extraer {esperado}, "
-                    f"pero devolvió {sorted(x for x in eans_encontrados if x)}. {detalle}"
+                    f"pero devolvió {sorted(x for x in eans_encontrados if x)}. {detalle}{lab_detalle}"
                 ), [], "", 0
     except Exception as e:
-        return False, f"Error en extraer_producto ({type(e).__name__}): {e}", [], "", 0
-
-    # Diagnóstico sobre fichas ya descargadas; no añade requests ni llamadas Gemini.
-    # Es una métrica complementaria y no modifica el gate de aprobación.
-    cobertura_offline = auditar_cobertura_muestras_offline(mod, muestras_html_offline)
-    if cobertura_offline["muestras"]:
-        print(
-            "[LAB OFFLINE] "
-            + json.dumps(cobertura_offline, ensure_ascii=False, separators=(",", ":")),
-            flush=True,
-        )
+        return False, f"Error en extraer_producto ({type(e).__name__}): {e}{lab_detalle}", [], "", 0
 
     test_db = os.path.abspath(os.path.join(OUT_DIR, f"test_{slug}.db"))
     eliminar_archivo_seguro(test_db)
