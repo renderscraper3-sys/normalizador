@@ -447,7 +447,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
         lotes_procesados = 0
         if max_lotes_por_sync is None:
             max_lotes_por_sync = int(os.getenv("SUPABASE_MAX_LOTES_POR_SYNC", "4"))
-        max_lotes_por_sync = max(1, min(50, int(max_lotes_por_sync)))
+        max_lotes_por_sync = max(1, min(100, int(max_lotes_por_sync)))
         print(
             f"[SUPABASE SYNC START] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
             f"db={os.path.basename(db_path)} batch_size={SUPABASE_BATCH_SIZE} "
