@@ -253,6 +253,12 @@ def lanzar_scraper_dominio(dominio: str, respetar_tope: bool = True) -> bool:
                 "para volver a extraer y actualizar el catálogo; productos preservados.",
                 flush=True,
             )
+        else:
+            print(
+                f"[SCRAPER NUEVA CORRIDA] {dom_clean}: historial de URLs preservado; "
+                "solo se rastrearán URLs nuevas. Recaptura integral opt-in con SCRAPER_REVISITAR_URLS=1.",
+                flush=True,
+            )
         f_log = open(log_file, "a", encoding="utf-8")
         try:
             runner_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scraper_runner.py")
