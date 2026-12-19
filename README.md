@@ -500,3 +500,23 @@ Dependencias fijadas para reproducibilidad en `requirements.txt`. La instalació
 Antes de ejecutar un scraper generado, el validador revisa referencias a nombres no definidos mediante Pyflakes. Esto detecta errores como llamar a `extreer_eans_texto()` cuando la función definida es `extraer_eans_texto()`, incluso si esa rama todavía no se ejecutó durante la prueba de muestra. El diagnóstico vuelve al ciclo de corrección de Gemini; el scraper no avanza a la prueba de crawling ni se aprueba por tener sintaxis válida.
 
 El control se limita a nombres no definidos (no bloquea por imports sin uso ni advertencias de estilo). Si el analizador no está disponible, la validación falla de forma segura. Se mantiene el umbral de 10 productos válidos.
+
+
+### Contrato de generación y reparación conservadora de Gemini
+
+Las correcciones de un scraper ya no deben tratarse como una generación desde cero. Dentro de un mismo ciclo de validación, el worker entrega a Gemini el código completo del intento anterior junto con el error y los logs. La instrucción exige una modificación mínima y localizada, preservando funciones, selectores, rutas de descubrimiento, paginación, manejo HTTP y persistencia que no estén relacionados con el fallo. La respuesta sigue siendo el archivo completo para poder validarlo y ejecutarlo de forma normal.
+
+El contexto anterior se usa solo entre intentos de corrección del mismo ciclo; una generación inicial sigue partiendo de la radiografía, la memoria evolutiva y la evidencia actual. La preservación solicitada no reemplaza las pruebas: el código corregido debe volver a compilar, superar controles estructurales y extraer al menos **10 productos válidos**.
+
+#### Contabilización correcta de productos
+
+- Los intentos de escritura, filas procesadas, actualizaciones y duplicados no son productos nuevos.
+- El límite `--max-productos` debe basarse en EAN únicos confirmados en SQLite (`COUNT(DISTINCT ean)`), después de commits exitosos.
+- El scraper debe distinguir altas, actualizaciones y repetidos; `INSERT OR REPLACE` por sí solo no sirve para contar altas porque también puede reemplazar una fila existente.
+- No se reduce el mínimo de 10 productos válidos para compensar duplicados o fallos de extracción.
+
+#### Descubrimiento de sitemap
+
+Los sitemaps pueden estar anidados. El contrato de generación exige recorrer recursivamente los `sitemapindex`, deduplicar archivos, resolver URLs relativas y limitar el recorrido al host del comercio. Se aplican límites de profundidad y cantidad de archivos para evitar bucles o rastreos descontrolados. Las URLs de un `urlset` se incorporan al crawler sin asumir que todas las fichas contienen literalmente `/producto/` en su ruta.
+
+Estos controles son requisitos del código generado, no evidencia de que Gemini ya los haya implementado correctamente. La verificación debe observar el scraper generado, sus requests, los EAN únicos persistidos y el resultado del smoke-test.
