@@ -682,6 +682,94 @@ def diagnosticar_extraccion_vacia(
     )
 
 
+
+def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> Dict[str, Any]:
+    """Resume páginas ya descargadas por el runner para guiar una reparación sin nuevas requests."""
+    http = estado.get("http") or {}
+    cola = estado.get("cola_control") or {}
+    snapshots = []
+    senales_producto = False
+    try:
+        from generador.evidencia_html import analizar_html_producto
+    except Exception:
+        analizar_html_producto = None
+
+    for item in (estado.get("snapshots") or [])[:3]:
+        nombre = os.path.basename(str(item.get("file") or ""))
+        if not nombre or nombre in {".", ".."}:
+            continue
+        pagina = {
+            "url": str(item.get("url") or "")[:180],
+            "http": int(item.get("http_status") or 0),
+            "title": str(item.get("title") or "")[:120],
+            "h1": str(item.get("h1") or "")[:120],
+            "product_candidate": bool(item.get("product_candidate")),
+            "product_jsonld_detectado": int(item.get("product_jsonld") or 0),
+            "ean_like_detectados": int(item.get("ean_like_values") or 0),
+            "html_chars": int(item.get("html_chars") or 0),
+        }
+        ruta = os.path.abspath(os.path.join(telemetry_dir, nombre))
+        if os.path.dirname(ruta) == os.path.abspath(telemetry_dir) and analizar_html_producto:
+            try:
+                with open(ruta, "r", encoding="utf-8", errors="replace") as archivo:
+                    html = archivo.read(120000)
+                evidencia = analizar_html_producto(pagina["url"], html)
+                extruct = evidencia.get("extruct") or {}
+                scrapling = evidencia.get("scrapling") or {}
+                productos = extruct.get("productos") or []
+                pagina["interpretacion"] = evidencia.get("interpretacion", "")
+                pagina["ean_ejemplos"] = (evidencia.get("ean_like_values") or [])[:6]
+                pagina["productos_estructurados"] = productos[:1]
+                pagina["metas_producto"] = dict(list((scrapling.get("meta_producto") or {}).items())[:8])
+                pagina["nodos_producto_candidatos"] = [
+                    str(x)[:180] for x in (scrapling.get("nodos_candidatos") or [])[:2]
+                ]
+                senales_producto = senales_producto or bool(
+                    productos or evidencia.get("ean_like_values") or pagina["product_candidate"]
+                )
+            except (OSError, ValueError, TypeError) as exc:
+                pagina["error_lectura_snapshot"] = f"{type(exc).__name__}: {str(exc)[:100]}"
+        else:
+            senales_producto = senales_producto or bool(
+                pagina["product_jsonld_detectado"] or pagina["ean_like_detectados"]
+                or pagina["product_candidate"]
+            )
+        snapshots.append(pagina)
+
+    requests_n = int(http.get("requests") or 0)
+    ok_n = int(http.get("http_2xx") or 0)
+    errores_http = int(http.get("http_4xx") or 0) + int(http.get("http_5xx") or 0)
+    codigos = {pagina["http"] for pagina in snapshots}
+    bloqueo_explicito = bool(codigos.intersection({401, 403, 429, 503}))
+    if bloqueo_explicito or (requests_n and errores_http >= max(3, ok_n) and not senales_producto):
+        hipotesis = "ACCESO_HTTP_RESTRINGIDO_O_RUTAS_INVALIDAS"
+    elif senales_producto:
+        hipotesis = "HTML_CON_SENALES_DE_PRODUCTO; REVISAR_MAPEO_DEL_EXTRACTOR_SIN_REHACER_EL_CRAWLER"
+    elif requests_n >= 3 and int(http.get("html_responses") or 0) > 0:
+        hipotesis = "HAY_HTML_PERO_NO_SE_DETECTAN_PRODUCTOS; REVISAR_DESCUBRIMIENTO_DE_FICHAS_O_RENDERIZADO"
+    else:
+        hipotesis = "EVIDENCIA_INSUFICIENTE; NO_INVENTAR_SELECTORES NI DATOS"
+
+    return {
+        "hipotesis_no_concluyente": hipotesis,
+        "http": {
+            "requests": requests_n, "2xx": ok_n,
+            "3xx": int(http.get("http_3xx") or 0),
+            "4xx": int(http.get("http_4xx") or 0),
+            "5xx": int(http.get("http_5xx") or 0),
+            "exceptions": int(http.get("exceptions") or 0),
+            "html_responses": int(http.get("html_responses") or 0),
+            "product_candidates": int(http.get("product_candidates") or 0),
+        },
+        "cola": {
+            "pendientes": int(cola.get("pendientes_totales") or 0),
+            "externas_bloqueadas": int(cola.get("externas_bloqueadas") or 0),
+        },
+        "error_runner": str(estado.get("error") or "")[:180],
+        "paginas_muestra": snapshots,
+    }
+
+
 def validar_scraper_en_vivo(
     ruta_py: str,
     slug: str,
@@ -895,17 +983,14 @@ def validar_scraper_en_vivo(
     try:
         with open(estado_telemetria, "r", encoding="utf-8") as f_estado:
             estado_test = json.load(f_estado)
-        http = estado_test.get("http") or {}
-        cola_control = estado_test.get("cola_control") or {}
+        diagnostico = construir_diagnostico_crawl(telemetry_dir, estado_test)
+        evidencia_json = json.dumps(diagnostico, ensure_ascii=False, separators=(",", ":"))
+        telemetry_summary = " | DIAGNOSTICO_AUTOMATICO=" + evidencia_json
+    except (OSError, ValueError, TypeError) as exc:
         telemetry_summary = (
-            f" | TELEMETRÍA HTTP={http.get('requests', 0)} "
-            f"2xx={http.get('http_2xx', 0)} "
-            f"cola_pendiente={cola_control.get('pendientes_totales', 0)} "
-            f"externas_bloqueadas={cola_control.get('externas_bloqueadas', 0)} "
-            f"error={str(estado_test.get('error') or '')[:180]}"
+            " | DIAGNOSTICO_AUTOMATICO_NO_DISPONIBLE="
+            f"{type(exc).__name__}: {str(exc)[:140]}"
         )
-    except (OSError, ValueError, TypeError):
-        pass
 
     if cant_ok >= MIN_PRODUCTOS_VALIDACION:
         gemini_ok, gemini_msg = auditar_calidad_semantica_gemini(muestras_ok[:MIN_PRODUCTOS_VALIDACION], dominio_origen=url_muestra)

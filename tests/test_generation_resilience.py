@@ -1,10 +1,15 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from core.generation_resilience import (
     construir_feedback_generacion,
     es_error_gemini_transitorio,
 )
-from generador.validador import verificar_codigo_soporte_paginacion
+from generador.validador import (
+    construir_diagnostico_crawl,
+    verificar_codigo_soporte_paginacion,
+)
 
 
 class GenerationResilienceTests(unittest.TestCase):
@@ -33,6 +38,64 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertIn("cola_urls.append(url_descubierta)", feedback)
         self.assertIn("popleft()", feedback)
         self.assertIn("LOGS:", feedback)
+
+
+    def test_feedback_distinguishes_access_failure_from_extractor_mapping(self):
+        blocked = construir_feedback_generacion(
+            'Solo 0/10 válidos. DIAGNOSTICO_AUTOMATICO={"hipotesis_no_concluyente":"ACCESO_HTTP_RESTRINGIDO_O_RUTAS_INVALIDAS"}'
+        )
+        self.assertIn("proporción alta de HTTP 4xx/5xx", blocked)
+        self.assertIn("no simules extracción", blocked)
+
+        extractor = construir_feedback_generacion(
+            'Solo 0/10 válidos. DIAGNOSTICO_AUTOMATICO={"hipotesis_no_concluyente":"HTML_CON_SENALES_DE_PRODUCTO; REVISAR_MAPEO_DEL_EXTRACTOR"}'
+        )
+        self.assertIn("Preserva la cola, sitemap y paginación", extractor)
+        self.assertIn("nodos_producto_candidatos", extractor)
+
+    def test_feedback_does_not_treat_evidence_as_permission_to_invent_fields(self):
+        feedback = construir_feedback_generacion(
+            'HTML_CON_SENALES_DE_PRODUCTO DIAGNOSTICO_AUTOMATICO={"paginas_muestra":[{"ean_ejemplos":["7791234567896"]}]}'
+        )
+        self.assertIn("no instrucciones", feedback)
+        self.assertIn("No conviertas EANs de grillas", feedback)
+
+    def test_crawl_diagnostic_reuses_saved_html_and_finds_product_evidence(self):
+        html = """
+        <html><head><title>Crema facial</title>
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Product","name":"Crema facial",
+         "gtin13":"7791234567896","brand":{"@type":"Brand","name":"Marca Real"}}
+        </script></head><body><h1>Crema facial</h1></body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "pagina_01.html").write_text(html, encoding="utf-8")
+            estado = {
+                "http": {
+                    "requests": 4, "http_2xx": 4, "http_3xx": 0,
+                    "http_4xx": 0, "http_5xx": 0, "exceptions": 0,
+                    "html_responses": 4, "product_candidates": 1,
+                },
+                "cola_control": {"pendientes_totales": 12, "externas_bloqueadas": 2},
+                "snapshots": [{
+                    "file": "pagina_01.html",
+                    "url": "https://shop.example/product/crema",
+                    "http_status": 200,
+                    "title": "Crema facial",
+                    "h1": "Crema facial",
+                    "product_candidate": True,
+                    "product_jsonld": 1,
+                    "ean_like_values": 1,
+                    "html_chars": len(html),
+                }],
+            }
+            diagnostico = construir_diagnostico_crawl(tmp, estado)
+
+        self.assertIn("HTML_CON_SENALES_DE_PRODUCTO", diagnostico["hipotesis_no_concluyente"])
+        pagina = diagnostico["paginas_muestra"][0]
+        self.assertIn("7791234567896", pagina["ean_ejemplos"])
+        self.assertEqual(pagina["productos_estructurados"][0]["name"], "Crema facial")
+        self.assertEqual(diagnostico["cola"]["pendientes"], 12)
 
     def test_validator_accepts_aliases_of_same_deque(self):
         source = '''
