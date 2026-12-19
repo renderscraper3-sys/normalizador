@@ -559,6 +559,14 @@ def generar_codigo_scraper(
         )
 
     prompt = "\n\n".join(partes)
+    radiografia_original_chars = len(json.dumps(radiografia, ensure_ascii=False, separators=(",", ":")))
+    print(
+        f"     -> [PROMPT] caracteres={len(prompt)} "
+        f"radiografia_original={radiografia_original_chars} "
+        f"radiografia_compactada={len(radiografia_json)} "
+        f"reduccion_radiografia={max(0, 100 - int(len(radiografia_json) * 100 / max(1, radiografia_original_chars)))}%",
+        flush=True,
+    )
     # La caché depende del prompt completo: los cambios de memoria/radiografía la invalidan.
     huella_prompt = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
     clave_cache = "" if feedback_error else (
