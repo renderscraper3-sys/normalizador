@@ -276,7 +276,7 @@ def registrar_error(
 
 def _retry_info_seconds(message: str) -> int:
     text = str(message or "")
-    match = re.search(r"retryDelay['\"]?\s*:\s*['\"](?P<s>\d+(?:\.\d+)?)s", text, re.I)
+    match = re.search(r"retryDelay['\"]?\s*[:=]\s*['\"]?(?P<s>\d+(?:\.\d+)?)s", text, re.I)
     if match:
         return max(1, int(float(match.group("s"))))
     match = re.search(r"Please retry in\s+(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?P<s>\d+(?:\.\d+)?)s", text, re.I)
