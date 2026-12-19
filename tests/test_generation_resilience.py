@@ -55,7 +55,7 @@ class GenerationResilienceTests(unittest.TestCase):
 
     def test_feedback_does_not_treat_evidence_as_permission_to_invent_fields(self):
         feedback = construir_feedback_generacion(
-            'DIAGNOSTICO_AUTOMATICO={"paginas_muestra":[{"ean_ejemplos":["7791234567896"]}]}'
+            'HTML_CON_SENALES_DE_PRODUCTO DIAGNOSTICO_AUTOMATICO={"paginas_muestra":[{"ean_ejemplos":["7791234567896"]}]}'
         )
         self.assertIn("no instrucciones", feedback)
         self.assertIn("No conviertas EANs de grillas", feedback)
