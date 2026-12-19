@@ -256,7 +256,7 @@ def _rescatar_scraper(
         dominio,
         max_archivos=4,
         max_chars=11000,
-        solo_candidatas_producto=False,
+        solo_candidatas_producto=True,
     )
     solo_productos = [
         e for e in evidencias_html
