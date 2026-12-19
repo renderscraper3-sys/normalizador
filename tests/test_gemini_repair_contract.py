@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from generador.sintetizador import REGLAS_SCRAPER_PROMPT, generar_codigo_scraper
+from generador.validador import verificar_contador_productos_unicos
 
 
 class GeminiScraperRepairContractTests(unittest.TestCase):
@@ -15,6 +16,31 @@ class GeminiScraperRepairContractTests(unittest.TestCase):
         self.assertIn("profundidad máxima 4", REGLAS_SCRAPER_PROMPT)
         self.assertIn("máximo 40 archivos sitemap", REGLAS_SCRAPER_PROMPT)
         self.assertIn("No filtrar únicamente URLs que contengan literalmente", REGLAS_SCRAPER_PROMPT)
+
+    def test_static_validator_accepts_unique_ean_counter_used_by_crawler(self):
+        source = """
+def contar_productos_unicos(conn):
+    return conn.execute("SELECT COUNT(DISTINCT ean) FROM productos").fetchone()[0]
+
+def rastrear(conn, max_productos, cola):
+    while cola and (max_productos == 0 or contar_productos_unicos(conn) < max_productos):
+        cola.pop()
+"""
+        ok, reason = verificar_contador_productos_unicos(source)
+        self.assertTrue(ok, reason)
+
+    def test_static_validator_rejects_attempt_counter_or_unused_helper(self):
+        source = """
+def contar_productos_unicos(conn):
+    return conn.execute("SELECT COUNT(DISTINCT ean) FROM productos").fetchone()[0]
+
+def rastrear(conn, max_productos, cola, guardadas):
+    while cola and guardadas < max_productos:
+        cola.pop()
+"""
+        ok, reason = verificar_contador_productos_unicos(source)
+        self.assertFalse(ok)
+        self.assertIn("MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS", reason)
 
     def test_correction_prompt_receives_previous_code_as_repair_base(self):
         previous = (
