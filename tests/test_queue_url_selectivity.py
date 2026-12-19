@@ -226,13 +226,13 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             queue = scraper_runner._BoundedUniqueDeque()
             queue.append("https://store.example.com/categoria/a")
             queue.append("https://store.example.com/categoria/b")
-            queue.append("https://store.example.com/category/one")
-            queue.append("https://store.example.com/category/two")
+            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/product/two")
         self.assertEqual(
             list(queue),
             [
-                "https://store.example.com/category/two",
-                "https://store.example.com/category/one",
+                "https://store.example.com/product/two",
+                "https://store.example.com/product/one",
             ],
         )
         summary = queue.resumen_control()
