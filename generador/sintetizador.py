@@ -225,6 +225,8 @@ REGLAS OBLIGATORIAS:
    - `marca`: marca real (JSON-LD, meta, `.brand`, especificaciones). PROHIBIDO inventar `'Genérica'` o `'Sin Marca'`; si falta marca real, devolver `None`.
    - `cat1`: categoría principal real. PROHIBIDO usar `'Inicio'`, `'Home'`, `'Tienda'`, `'Productos'`, `'Catálogo'`, `'Otros'`, `'General'`; si no hay categoría real, devolver `None`.
    - `cat2`: subcategoría real. Repetir `cat1` en `cat2` únicamente cuando la ficha o taxonomía de producto demuestre que la tienda tiene un solo nivel; si no hay evidencia, devolver None y no guardar la fila.
+   - Si `Product.category` o un breadcrumb trae una ruta jerárquica como `Nivel 1 > Nivel 2 > Nivel 3`, normalizar entidades HTML/escapes JSON, separar los niveles y conservar el par inmediato `cat1=Nivel 1`, `cat2=Nivel 2`; no copiar la ruta completa en ambos campos ni saltar niveles para usar la hoja como cat2.
+   - Si el mismo EAN aparece en JSON-LD, microdata, metadatos y JavaScript embebido, combinar la evidencia por EAN antes de deduplicar. No aceptar el primer registro y descartar después una fuente más sólida: priorizar `Product.name/category/brand/gtin` y BreadcrumbList estructurados sobre objetos JS opacos. Nunca dejar que un fallback con categoría incompleta sobrescriba o bloquee la jerarquía estructurada.
    - Opcionales: `precio` (float), `url` (str).
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
    - Los contadores de progreso deben distinguir intentos, inserciones nuevas, actualizaciones y repetidos. Un INSERT OR REPLACE no demuestra una fila nueva.
@@ -274,7 +276,7 @@ REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
 9. Justificar selectores con evidencias de radiografía. Priorizar Product/Offer/brand/gtin en JSON-LD, meta itemprop, data-* y nodos cercanos al EAN. No asumir estructuras por plataforma.
 10. Si el EAN de referencia aparece en el HTML de la ficha, extraer ese producto; no devolver un producto genérico de una grilla. En JSON-LD, los campos `gtin*` pueden contener varios códigos separados por coma o venir como arrays: dividirlos y validar cada EAN individualmente, devolviendo uno por variante cuando corresponda. Nunca sustituir un GTIN ausente por `sku`, aunque el SKU sea numérico o pase el checksum.
 11. Buscar marca en JSON-LD, meta/itemprop, nodo explícito o especificaciones. No inferirla del nombre sin evidencia.
-12. Obtener categorías de breadcrumbs/navegación del producto, no del menú global. Repetir cat1 en cat2 solo si hay evidencia de un único nivel.
+12. Obtener categorías de Product.category o breadcrumbs específicos de la ficha, no del menú global. Para una ruta `A > B > C`, usar los niveles inmediatos `cat1=A`, `cat2=B`; no copiar la ruta completa en ambos campos ni saltar B para usar C. Si la misma ficha/EAN aparece en varias fuentes, combinar campos antes de deduplicar y dar prioridad a JSON-LD Product/BreadcrumbList sobre objetos JS opacos.
 13. Respetar --db literalmente, crear las tablas necesarias y comprobar que el EAN esperado queda guardado.
 14. Reutilizar requests.Session(), timeouts, reintentos con backoff para 429/5xx y cierre ordenado. No paralelizar sin límite dentro de una tienda.
 15. Si la memoria registra una causa recurrente, explicar en ===ANALISIS=== qué decisión concreta la previene; no repetir una solución fallida sin hipótesis nueva.
