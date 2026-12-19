@@ -4,19 +4,11 @@ permissions:
   actions: write
   contents: read
 
+# El scraping es una operación costosa y con efectos externos: solo se inicia
+# manualmente. Los cambios de código se validan con el workflow CI, nunca deben
+# disparar una corrida productiva por el mero hecho de hacer merge a main.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/pipeline_cloud.yml"
-      - "core/pipeline_continuation.py"
-      - "core/**"
-      - "generador/**"
-      - "supervisor/**"
-      - "generar_scrapers_no_vtex.py"
-      - "config.py"
-      - "supervisor_guardian.py"
 
 concurrency:
   group: pipeline-no-vtex-cloud-v2
