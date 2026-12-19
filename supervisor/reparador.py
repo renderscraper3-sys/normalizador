@@ -99,6 +99,7 @@ def consultar_gemini_reparacion(
         "12. Distingue HTTP/anti-bot/timeout de fallos de parser. Ante 403/429/5xx, challenge o HTML vacío, no lo soluciones cambiando selectores; informa la causa y no propongas un parche de parser.\n"
         "13. Si hay HTML de ficha, identifica la evidencia que permite extraer nombre, marca, EAN y categorías. Nunca uses menú global o identidad de tienda como datos del producto.\n"
         "14. El parche debe conservar paginación, prioridad de fichas, --db y GS1. El sistema ejecutará extraer_producto(url, html) contra el HTML capturado y revertirá cambios que no devuelvan productos válidos.\n"
+        "15. En BreadcrumbList, excluir el último elemento si coincide con Product.name o H1: es el título de la ficha, no una categoría. Si queda un solo nivel real, repetirlo en cat1/cat2.\n"
         f"CONTEXTO:\n{json.dumps(contexto, ensure_ascii=False, separators=(',', ':'))}"
     )
 
