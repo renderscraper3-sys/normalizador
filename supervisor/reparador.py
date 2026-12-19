@@ -340,7 +340,11 @@ def probar_descubrimiento_sitemap_con_evidencia(
     if directorio_scraper not in sys.path:
         sys.path.insert(0, directorio_scraper)
     try:
-        spec.loader.exec_module(modulo)
+        with (
+            patch("requests.sessions.Session.request", side_effect=RuntimeError("red deshabilitada en smoke-test")),
+            patch("urllib.request.urlopen", side_effect=RuntimeError("red deshabilitada en smoke-test")),
+        ):
+            spec.loader.exec_module(modulo)
     except Exception as exc:
         return {
             "evaluado": True, "ok": False, "urls_descubiertas": 0,
@@ -370,9 +374,9 @@ def probar_descubrimiento_sitemap_con_evidencia(
         # Los helpers deben ser puros: bloquear requests para garantizar una prueba offline.
         with patch("requests.sessions.Session.request", side_effect=RuntimeError("red deshabilitada en smoke-test")):
             for muestra in candidatas[:2]:
-                base_host = host_normalizado(muestra["url"])
+                base_netloc = urlsplit(str(muestra["url"])).netloc
                 try:
-                    resultado = parser(str(muestra["xml"]), base_host)
+                    resultado = parser(str(muestra["xml"]), base_netloc)
                     urls = list(resultado or []) if not isinstance(resultado, str) else [resultado]
                 except Exception as exc:
                     errores.append(f"{type(exc).__name__}: {str(exc)[:140]}")
