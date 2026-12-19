@@ -170,7 +170,15 @@ def contar_productos_y_urls(db_path: str) -> Dict[str, Optional[int]]:
 
 
 def reiniciar_historial_urls_para_corrida(db_path: str) -> int:
-    """Vacía solo urls_visitadas antes de una nueva corrida; nunca borra productos."""
+    """Reabre URLs solo cuando se solicita explícitamente una recaptura completa.
+
+    Por defecto conserva urls_visitadas entre corridas: vaciar esta tabla en cada
+    workflow repetía el mismo catálogo y generaba miles de upserts sin productos
+    nuevos. Para una actualización integral puntual se habilita con
+    SCRAPER_REVISITAR_URLS=1.
+    """
+    if str(os.environ.get("SCRAPER_REVISITAR_URLS", "")).strip().lower() not in {"1", "true", "si", "sí", "yes"}:
+        return 0
     if not db_path or not os.path.isfile(db_path):
         return 0
     import sqlite3
