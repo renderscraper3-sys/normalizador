@@ -279,9 +279,19 @@ def _llamar_sync(
 ) -> str:
     client = genai.Client(
         api_key=api_key,
-        http_options=types.HttpOptions(timeout=TIMEOUT_GEMINI_SEG * 1000),
+        http_options=types.HttpOptions(
+            timeout=TIMEOUT_GEMINI_SEG * 1000,
+            # El pool es el único dueño de los reintentos. Evita que el SDK
+            # repita 429/5xx por debajo de la telemetría.
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
     )
-    cfg_kwargs: Dict[str, Any] = {"temperature": 0.15}
+    # Una generación lógica debe corresponder a una única petición HTTP
+    # observable; desactivar también continuaciones automáticas del SDK.
+    cfg_kwargs: Dict[str, Any] = {
+        "temperature": 0.15,
+        "automatic_continuation": False,
+    }
     if schema_cls is not None:
         cfg_kwargs["response_mime_type"] = "application/json"
         cfg_kwargs["response_schema"] = schema_cls
