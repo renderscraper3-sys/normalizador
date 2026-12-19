@@ -846,6 +846,11 @@ def validar_scraper_en_vivo(
     if not ok_contador:
         return False, msg_contador, [], "", 0
 
+    lab_detalle = ""
+    cobertura_offline: Dict[str, Any] = {
+        "muestras": 0, "con_producto_valido": 0, "ean_coincidente": 0,
+        "cobertura_pct": None, "resultados": [],
+    }
     try:
         spec = importlib.util.spec_from_file_location("scraper_test_mod", ruta_py)
         if spec is None or spec.loader is None:
