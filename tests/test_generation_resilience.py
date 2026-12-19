@@ -229,8 +229,8 @@ page = 1
         feedback = construir_feedback_generacion(
             "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS"
         )
-        self.assertIn("\\n\\n", feedback)
-        self.assertNotIn("\\\\n", feedback)
+        self.assertIn("\n\n", feedback)
+        self.assertNotIn("\\n", feedback)
 
 
 if __name__ == "__main__":
