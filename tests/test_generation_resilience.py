@@ -70,6 +70,29 @@ class GenerationResilienceTests(unittest.TestCase):
             with self.subTest(error=error):
                 self.assertTrue(es_error_gemini_transitorio(error))
 
+    def test_access_restriction_does_not_trigger_a_second_gemini_repair(self):
+        self.assertTrue(es_fallo_acceso_no_reparable_en_ciclo(
+            'Solo 0/10 válidos. DIAGNOSTICO_AUTOMATICO={"hipotesis_no_concluyente":"ACCESO_HTTP_RESTRINGIDO_O_RUTAS_INVALIDAS"}'
+        ))
+        self.assertFalse(es_fallo_acceso_no_reparable_en_ciclo(
+            "HTML_CON_SENALES_DE_PRODUCTO; revisar mapeo del extractor"
+        ))
+
+    def test_http_rate_limit_is_deferred_without_consuming_generation_attempts(self):
+        from core.memoria_evolutiva import registrar_fallo_generacion
+        progreso = {"generacion_fallida": {}, "scrapers_cuarentena": {}, "cola_ejecucion": []}
+        resultado = registrar_fallo_generacion(
+            progreso, "www.shop.example", "WooCommerce",
+            "HTTPError: 429 Client Error: Too Many Requests for url",
+            max_intentos=1,
+        )
+        registro = progreso["generacion_fallida"]["shop.example"]
+        self.assertEqual(resultado["estado"], "DIFERIDA_TEMPORAL")
+        self.assertEqual(registro["intentos"], 0)
+        self.assertTrue(registro["transitorio"])
+        self.assertGreater(registro["reintento_despues_epoch"], __import__("time").time())
+        self.assertNotIn("shop.example", progreso["scrapers_cuarentena"])
+
     def test_semantic_rejection_and_queue_validation_are_not_transient(self):
         self.assertFalse(es_error_gemini_transitorio("GEMINI_QA_RECHAZÓ_MUESTRA"))
         self.assertFalse(es_error_gemini_transitorio("NO_PRIORITY_QUEUE"))
