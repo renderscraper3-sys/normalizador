@@ -30,6 +30,11 @@ def es_error_gemini_transitorio(error: object) -> bool:
     return any(marcador in texto for marcador in _GEMINI_TRANSIENT_MARKERS)
 
 
+def es_fallo_acceso_no_reparable_en_ciclo(error: object) -> bool:
+    """No gastar otra llamada Gemini cambiando el parser cuando el sitio no entrega fichas."""
+    texto = str(error or "").upper()
+    return "ACCESO_HTTP_RESTRINGIDO_O_RUTAS_INVALIDAS" in texto
+
 
 def cargar_contexto_reparacion_persistida(
     progreso: object, dominio: str, ruta_scraper: str, max_codigo_chars: int = 100000
