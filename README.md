@@ -476,3 +476,20 @@ Verificar la restauración y el guardado de las cachés `scrapers-db-` y `gemini
 - No modificar masivamente el catálogo ni completar campos semánticos sin evidencia.
 - No tocar el proyecto Supabase antiguo desde el pipeline nuevo.
 - Mantener el mínimo de 10 productos válidos para promover un scraper.
+
+
+---
+
+## Evidencia HTML con Scrapling + Extruct
+
+La radiografía incorpora una capa local y determinista que analiza las mismas respuestas HTML que ya descargó el pipeline:
+
+- **Scrapling 0.5.4**: parser CSS/XPath para inspeccionar títulos, encabezados, meta tags, atributos `data-*`/`itemprop` y nodos candidatos del DOM. Se instala solo el motor de parsing; no se agregan navegadores, Playwright, fetchers ni requests paralelos.
+- **Extruct 0.18.0**: extrae JSON-LD, Microdata, Open Graph y Microformats. Se resumen los objetos `Product` con nombre, SKU/MPN, GTIN, marca, categoría y ofertas cuando la página los declara.
+- La evidencia queda en `radiografia.evidencia_estructurada`, asociada a cada URL de muestra. Es acotada para no inflar innecesariamente los prompts.
+- Cuando aparece un EAN sin Product JSON-LD, la radiografía lo explicita como señal diagnóstica: el generador puede orientar el parser a atributos, metadatos, microdata o al DOM real en vez de asumir que existe un objeto JSON-LD.
+- Los errores de una biblioteca quedan registrados en su sub-bloque y no interrumpen la radiografía existente. El análisis no inventa productos, GTIN, marcas ni categorías.
+
+**Límites deliberados:** Scrapling se usa como parser del HTML ya obtenido; no reemplaza el cliente HTTP, el crawler ni los scrapers generados. Su modo adaptativo necesita selectores/elementos previamente guardados y no se activa automáticamente sin una base de selectores verificados por dominio. Extruct solo puede extraer formatos de datos estructurados que efectivamente estén presentes en la página. Ninguna señal de esta capa aprueba un scraper: siguen vigentes la compilación, el smoke-test y el mínimo de **10 productos válidos**.
+
+Dependencias fijadas para reproducibilidad en `requirements.txt`. La instalación no requiere pasos manuales ni configuración de navegador.
