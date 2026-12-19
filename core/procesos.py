@@ -285,7 +285,7 @@ def lanzar_scraper_dominio(dominio: str, respetar_tope: bool = True) -> bool:
                 "max_processes": MAX_PROCESOS_SIMULTANEOS,
                 "revisit_urls_opt_in": os.getenv("SCRAPER_REVISITAR_URLS", "0") == "1",
             }
-            f_log.write("[SCRAPER CMD] " + json.dumps(cmd_event, ensure_ascii=False) + "\\n")
+            f_log.write("[SCRAPER CMD] " + json.dumps(cmd_event, ensure_ascii=False) + "\n")
             f_log.flush()
             print("[SCRAPER CMD] " + json.dumps(cmd_event, ensure_ascii=False), flush=True)
             proc = subprocess.Popen(
