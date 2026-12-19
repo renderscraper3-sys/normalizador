@@ -101,7 +101,7 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
         )
     if "EAN_SOURCE_USES_SKU" in texto:
         resultado += (
-            "\\n\\nCORRECCIÓN DE FUENTE EAN:\\n"
+            "\n\nCORRECCIÓN DE FUENTE EAN:\n"
             "El análisis estático detectó que el scraper usa SKU o un identificador interno como EAN. "
             "Elimina ese fallback. Extrae únicamente gtin/gtin8/gtin12/gtin13/gtin14 o barcode explícito "
             "de la ficha; divide valores GTIN múltiples y valida cada candidato GS1 por separado. "
