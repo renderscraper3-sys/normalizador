@@ -440,9 +440,10 @@ def probar_descubrimiento_sitemap_con_evidencia(
         "urls_muestra": unicas[:8],
         "motivo": (
             "El parser descubrió URLs del mismo dominio desde el sitemap cacheado."
-            if unicas else
-            "El parser no descubrió URLs seguras del mismo dominio desde el sitemap cacheado. "
-            + (f"URLs externas/relativas rechazadas: {len(externas)}. " if externas else "")
+            if unicas and not externas else
+            f"El parser devolvió {len(externas)} URLs externas/relativas; se rechaza el parche."
+            if externas else
+            "El parser no descubrió URLs del mismo dominio desde el sitemap cacheado. "
             + "; ".join(errores[:3])
         ),
     }
