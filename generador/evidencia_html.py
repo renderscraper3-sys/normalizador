@@ -23,6 +23,24 @@ def _as_list(value: Any) -> list:
     return value if isinstance(value, list) else [value] if value is not None else []
 
 
+def _bounded_value(value: Any, depth: int = 0) -> Any:
+    """Limita tamaño/profundidad de datos externos antes de incorporarlos al prompt."""
+    if depth >= 4:
+        return _compact(value, 180) if value is not None else None
+    if isinstance(value, dict):
+        return {
+            _compact(key, 60): _bounded_value(item, depth + 1)
+            for key, item in list(value.items())[:12]
+        }
+    if isinstance(value, (list, tuple)):
+        return [_bounded_value(item, depth + 1) for item in value[:5]]
+    if isinstance(value, str):
+        return _compact(value, 260)
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return _compact(value, 180)
+
+
 def _walk_products(value: Any, found: list[dict], depth: int = 0) -> None:
     if depth > 12 or len(found) >= _MAX_PRODUCTS:
         return
@@ -41,7 +59,7 @@ def _walk_products(value: Any, found: list[dict], depth: int = 0) -> None:
             "offers", "price", "priceCurrency", "availability",
         ):
             if key in value:
-                product[key] = value[key]
+                product[key] = _bounded_value(value[key])
         found.append(product)
     for key in ("@graph", "mainEntity", "mainEntityOfPage", "itemListElement", "hasVariant"):
         if key in value:
