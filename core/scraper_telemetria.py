@@ -257,3 +257,14 @@ def evaluar_rendimiento_intento(estado: Dict[str, Any]) -> Dict[str, Any]:
         "urls_delta": delta_urls,
         "anomalia": anomalia,
     }
+
+
+def reconciliar_anomalia_con_delta_sqlite(anomalia: str, productos_delta_real: int | None) -> str:
+    """La diferencia real de SQLite prevalece sobre logs incompletos del scraper."""
+    if isinstance(productos_delta_real, int) and productos_delta_real > 0:
+        if str(anomalia or "") in {
+            "COMPLETED_WITHOUT_PRODUCTS",
+            "FINISHED_WITHOUT_PRODUCTS",
+        }:
+            return ""
+    return str(anomalia or "")

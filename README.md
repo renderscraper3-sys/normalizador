@@ -114,7 +114,7 @@ flowchart TD
 - Cola de navegación real con prioridad: muestras mediante `appendleft()`, descubrimientos mediante `append()`.
 - Paginación/sitemap, límites anti-bucle y filtro de host.
 - SQLite mediante `--db`, commits incrementales y tabla `urls_visitadas`.
-- La validación de promoción requiere **10 productos válidos**. Un parche generado, compilado o no evaluable no equivale a un scraper validado. En el supervisor, una reparación de parser exige al menos una muestra HTML identificada como ficha de producto y el extractor corregido debe producir al menos un producto que supere GS1/calidad en el smoke-test offline. Si no hay evidencia o el smoke-test falla/no puede evaluarse, se revierte el archivo y no se relanza ni se reabre el historial de URLs. Los fallos de descarga, HTTP, sitemap y descubrimiento se investigan como problemas de adquisición, no se corrigen inventando selectores.
+- La validación de promoción requiere **10 productos válidos**. Un parche generado, compilado o no evaluable no equivale a un scraper validado. En el supervisor, una reparación de parser exige al menos una muestra HTML identificada como ficha de producto y el extractor corregido debe producir al menos un producto que supere GS1/calidad en el smoke-test offline. El helper de aprobación está importado explícitamente en el auditor vivo. Al evaluar resultados completados, el delta real de SQLite corrige falsos positivos de `COMPLETED_WITHOUT_PRODUCTS` cuando los logs del scraper omiten las guardadas. Si no hay evidencia o el smoke-test falla/no puede evaluarse, se revierte el archivo y no se relanza ni se reabre el historial de URLs. Los fallos de descarga, HTTP, sitemap y descubrimiento se investigan como problemas de adquisición, no se corrigen inventando selectores.
 
 ### Subprocesos de scrapers
 
@@ -274,7 +274,7 @@ La caché está separada en dos grupos:
 
 Ambas se restauran usando prefijos de caché y se guardan con pasos `if: always()`. Los workflows que consumen Gemini comparten el grupo de concurrencia `gemini-cloud-shared-v1`, evitando que el pipeline y la auditoría semántica modifiquen a la vez el mismo ledger/cooldown.
 
-La continuidad se determina con `pipeline_continuation.json`. Si quedan tareas y el manifiesto autoriza continuar, el workflow productivo solicita la siguiente ejecución. La cancelación manual no debe disparar una continuación.
+La continuidad se determina con `pipeline_continuation.json`. El manifiesto solo habilita un nuevo dispatch si quedan tareas y venció `retry_after_epoch`; los manifiestos legacy con `retry_after_seconds` positivo y sin epoch quedan bloqueados de forma conservadora. Además, la continuación automática es opt-in mediante el input manual `auto_continue` (por defecto `false`), para que las pruebas manuales no encadenen corridas. Cuando se habilita, el siguiente dispatch propaga el mismo permiso. Una cancelación manual nunca debe disparar una continuación.
 
 ---
 
@@ -301,6 +301,7 @@ Configuración del workflow productivo:
 - `GEMINI_MAX_INTENTOS_POR_CONSULTA=4`.
 - `GEMINI_LOG_PROMPTS=1`.
 - Scraping solo por dispatch manual; un push/merge de código no debe iniciar por sí solo una corrida productiva.
+- `auto_continue=false` por defecto: cada prueba manual ejecuta una sola ventana. Activarlo únicamente cuando se quiera permitir la cadena automática, que siempre respeta `retry_after_epoch`.
 
 No aumentar el tiempo ni la concurrencia para compensar problemas de persistencia, validación o extracción sin medir antes el cuello de botella.
 

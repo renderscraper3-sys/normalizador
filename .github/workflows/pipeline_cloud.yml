@@ -9,6 +9,12 @@ permissions:
 # disparar una corrida productiva por el mero hecho de hacer merge a main.
 on:
   workflow_dispatch:
+    inputs:
+      auto_continue:
+        description: 'Permitir continuaciones automáticas cuando el manifiesto esté listo'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: gemini-cloud-shared-v1
@@ -144,6 +150,8 @@ jobs:
 
       - name: Detectar si queda trabajo en la cola
         id: continuidad
+        env:
+          AUTO_CONTINUE: ${{ inputs.auto_continue }}
         # El supervisor puede cerrar limpiamente y devolver exit code 1 por una
         # integración degradada recuperable (por ejemplo, SQLite ocupada). La
         # continuidad debe ejecutarse igualmente si dejó un manifiesto válido.
@@ -153,22 +161,27 @@ jobs:
           import json
           import os
           from pathlib import Path
+          from core.pipeline_continuation import continuacion_elegible
 
           ruta = Path("pipeline_continuation.json")
           dispatch = False
           pendientes = 0
+          auto_continue = os.environ.get("AUTO_CONTINUE", "false").lower() == "true"
 
           if ruta.exists():
               estado = json.loads(ruta.read_text(encoding="utf-8"))
               if not isinstance(estado, dict):
                   raise ValueError("pipeline_continuation.json debe contener un objeto JSON.")
               pendientes = max(0, int(estado.get("pendientes", 0)))
-              dispatch = estado.get("continuar") is True and pendientes > 0
-              print(
-                  "[AUTO-CONTINUACIÓN] "
-                  + ("Quedan tareas; se solicitará otro workflow." if dispatch else "No quedan tareas pendientes.")
-                  + f" pendientes={pendientes}"
-              )
+              elegible = continuacion_elegible(estado)
+              dispatch = auto_continue and elegible
+              if not auto_continue:
+                  motivo = "deshabilitada por el dispatch manual (modo de prueba)"
+              elif not elegible:
+                  motivo = "pendientes aún dentro de retry_after; no se dispara"
+              else:
+                  motivo = "hay trabajo y venció la pausa; se solicitará otro workflow"
+              print(f"[AUTO-CONTINUACIÓN] {motivo}. pendientes={pendientes}")
           else:
               print("[AUTO-CONTINUACIÓN] No existe manifiesto de continuidad; no se dispara otro workflow.")
 
@@ -196,11 +209,12 @@ jobs:
           key: gemini-state-${{ github.run_id }}
 
       - name: Disparar el siguiente workflow cloud
-        if: always() && steps.supervisor.outcome != 'cancelled' && steps.continuidad.outputs.dispatch_next == 'true'
+        if: always() && !cancelled() && inputs.auto_continue && steps.supervisor.outcome != 'cancelled' && steps.continuidad.outputs.dispatch_next == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api --method POST \
             "repos/${GITHUB_REPOSITORY}/actions/workflows/pipeline_cloud.yml/dispatches" \
-            -f ref=main
+            -f ref=main \
+            -f inputs[auto_continue]=true
           echo "[AUTO-CONTINUACIÓN] Workflow siguiente enviado a la cola de GitHub Actions."

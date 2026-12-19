@@ -1,9 +1,14 @@
 import unittest
 
 from supervisor.reparador import smoke_test_aprobado
+from supervisor.auditor_vivo import smoke_test_aprobado as smoke_test_aprobado_en_auditor
 
 
 class RepairSmokeGateTests(unittest.TestCase):
+    def test_auditor_imports_the_same_smoke_gate_helper(self):
+        resultado = {"evaluado": True, "ok": True, "productos_validos": 1}
+        self.assertTrue(smoke_test_aprobado_en_auditor(resultado))
+
     def test_only_evaluated_positive_product_result_is_accepted(self):
         self.assertTrue(smoke_test_aprobado({
             "evaluado": True, "ok": True, "productos_validos": 1
