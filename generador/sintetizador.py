@@ -282,6 +282,7 @@ REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
 23. No usar contadores de intentos de escritura como límite de productos. El máximo se basa en EAN únicos confirmados en SQLite.
 24. La corrección debe ser conservadora: partir del código anterior proporcionado, preservar funciones y capacidades que ya funcionan y modificar solo la causa demostrada. Si el cambio exige reestructurar, justificarlo en ===ANALISIS=== y mantener pruebas equivalentes.
 25. Recorrer sitemapindex anidados con límites de host, profundidad, cantidad y deduplicación; no asumir que el sitemap raíz contiene directamente las fichas.
+26. En BreadcrumbList, el último elemento suele ser el nombre de la ficha. Comparar cada breadcrumb con Product.name y H1; si coincide, excluirlo de cat1/cat2. Si queda un único nivel de categoría real, repetir ese nivel en cat1/cat2. Nunca usar el nombre del producto como categoría aunque aparezca en BreadcrumbList.
 
 FORMATO DE RESPUESTA OBLIGATORIO:
 ===ESTRATEGIA===
