@@ -118,7 +118,7 @@ El pool detecta dinámicamente:
 
 Las claves duplicadas se deduplican por valor. Los diagnósticos nunca muestran el secreto. La telemetría identifica cada credencial mediante una huella SHA-256 truncada y el nombre de la variable de entorno.
 
-**Importante sobre las cuotas de Google:** Gemini aplica límites por proyecto y modelo, no por API key. Dos claves del mismo proyecto comparten cuota; proyectos diferentes tienen contadores separados. Que las claves provengan de cuentas distintas no permite inferir automáticamente sus project IDs. Para que el reporte agrupe correctamente, hay que configurar `GEMINI_PROJECT_MAP`.
+**Importante sobre las cuotas de Google:** Gemini aplica límites por proyecto y modelo, no por API key. Dos claves del mismo proyecto comparten cuota; proyectos diferentes tienen contadores separados. Que las claves provengan de cuentas distintas no permite inferir automáticamente sus project IDs. Para que el reporte agrupe correctamente, hay que configurar `GEMINI_PROJECT_MAP`. Referencia: [documentación oficial de límites de Gemini API](https://ai.google.dev/gemini-api/docs/rate-limits).
 
 Ejemplo de secreto `GEMINI_PROJECT_MAP` (JSON; usar los IDs/nombres reales de los proyectos de Google):
 
