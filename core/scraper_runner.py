@@ -161,7 +161,7 @@ def _clasificar_url_cola(url: str) -> str:
         len(segmentos) == 1
         and segmentos[0] not in reservadas
         and len(segmentos[0]) >= 24
-        and segmentos[0].count("-") >= 3
+        and (segmentos[0].count("-") >= 3 or segmentos[0].count("_") >= 2)
     ):
         return "producto_probable"
     if re.search(r"(?:page|pagina|paged|offset|p)=", query):
