@@ -84,6 +84,16 @@ class GeminiUsageTests(unittest.TestCase):
         self.assertEqual(seconds, 60)
         self.assertEqual(kind, "RPD_midnight_pacific")
 
+    def test_long_generic_retry_is_capped_by_earlier_midnight(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime(2026, 12, 18, 23, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
+        seconds, kind, _reset = gemini_usage.calcular_cooldown_429(
+            "429 RESOURCE_EXHAUSTED Please retry in 8h0m0s", ahora=now
+        )
+        self.assertEqual(seconds, 3600)
+        self.assertEqual(kind, "long_retry_capped_at_midnight_pacific")
+
     def test_per_minute_quota_uses_google_retry_info(self):
         from datetime import datetime
         from zoneinfo import ZoneInfo
