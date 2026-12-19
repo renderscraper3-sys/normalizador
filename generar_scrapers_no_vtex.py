@@ -220,6 +220,9 @@ def main() -> None:
             )
         else:
             ok, msg, muestras_db, logs_run = False, "", [], ""
+            # La primera generación parte de cero; cada corrección reutiliza el último
+            # código completo generado en este mismo ciclo para evitar regresiones.
+            codigo_anterior = ""
             for intento in range(1, MAX_INTENTOS_INTERNOS + 1):
                 if debe_iniciar_cierre_limpio():
                     restantes = len(pendientes) - idx + 1
@@ -238,6 +241,7 @@ def main() -> None:
                         radiografia,
                         feedback_error=feedback,
                         motivo="correccion_validacion" if feedback else "generacion_inicial",
+                        codigo_anterior=codigo_anterior,
                     )
                 except ValueError as e_syn:
                     msg = f"Error de sintaxis en código generado: {e_syn}. No uses ':=' ni asignaciones encadenadas."
@@ -266,6 +270,7 @@ def main() -> None:
 
                 estrategia_actual = f"{est} [{modelo_usado}]"
                 analisis_actual = ana
+                codigo_anterior = codigo
                 with open(ruta_scraper, "w", encoding="utf-8") as f:
                     f.write(codigo)
 
