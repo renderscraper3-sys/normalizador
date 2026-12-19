@@ -32,6 +32,14 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
     """Convierte fallos estructurales en instrucciones de reparación concretas."""
     texto = str(error or "")
     resultado = f"{texto}\nLOGS:\n{str(logs or '')[-900:]}"
+    if "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS" in texto:
+        resultado += (
+            "\\n\\nCORRECCIÓN OBLIGATORIA DEL LÍMITE DE PRODUCTOS:\\n"
+            "Implementá contar_productos_unicos(conn) con SELECT COUNT(DISTINCT ean) FROM productos. "
+            "Usá esa función en la condición efectiva que corta el crawler al alcanzar --max-productos. "
+            "No uses guardadas, intentos INSERT, filas procesadas ni actualizaciones como contador de EAN únicos. "
+            "Conservá el resto del scraper y sus funciones de descubrimiento que ya funcionan."
+        )
     if "NO_PRIORITY_QUEUE" in texto:
         resultado += (
             "\n\nCORRECCIÓN OBLIGATORIA DE LA COLA (no omitir ni simular):\n"
