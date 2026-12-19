@@ -770,6 +770,55 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
     }
 
 
+def auditar_cobertura_muestras_offline(
+    modulo_scraper: Any,
+    muestras_html: Optional[List[Dict[str, Any]]],
+) -> Dict[str, Any]:
+    """Mide extracción sobre HTML ya descargado; no realiza requests ni decide aprobación."""
+    if not isinstance(muestras_html, list) or not muestras_html:
+        return {"muestras": 0, "con_producto_valido": 0, "ean_coincidente": 0,
+                "cobertura_pct": None, "resultados": []}
+    resultados: List[Dict[str, Any]] = []
+    for muestra in muestras_html[:6]:
+        if not isinstance(muestra, dict):
+            continue
+        url = str(muestra.get("url") or "")[:240]
+        html = muestra.get("html")
+        esperado_raw = muestra.get("ean_esperado")
+        if not url or not isinstance(html, str) or not html.strip():
+            continue
+        esperado = validar_ean_gs1(esperado_raw) if esperado_raw else None
+        fila: Dict[str, Any] = {"url": url, "ean_esperado": esperado or "",
+                                "producto_valido": False, "ean_coincidente": False, "error": ""}
+        try:
+            extraidos = modulo_scraper.extraer_producto(url, html)
+            candidatos = [extraidos] if isinstance(extraidos, dict) else (
+                [x for x in extraidos if isinstance(x, dict)] if isinstance(extraidos, list) else []
+            )
+            eans_validos = set()
+            for candidato in candidatos:
+                ean = validar_ean_gs1(candidato.get("ean"))
+                if ean:
+                    eans_validos.add(ean)
+                ok_item, _ = _validar_dict_producto(candidato, tienda_origen=url, dominio_origen=url)
+                fila["producto_valido"] = fila["producto_valido"] or bool(ok_item)
+            fila["ean_coincidente"] = bool(esperado and esperado in eans_validos)
+            if esperado and not fila["ean_coincidente"]:
+                fila["error"] = "EAN de referencia no extraído"
+            elif not fila["producto_valido"]:
+                fila["error"] = "No se obtuvo un producto válido"
+        except Exception as exc:
+            fila["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        resultados.append(fila)
+    total = len(resultados)
+    con_producto = sum(bool(x["producto_valido"]) for x in resultados)
+    con_ean = sum(bool(x["ean_coincidente"]) for x in resultados)
+    return {"muestras": total, "con_producto_valido": con_producto,
+            "ean_coincidente": con_ean,
+            "cobertura_pct": round(con_producto * 100 / total, 1) if total else None,
+            "resultados": resultados}
+
+
 def validar_scraper_en_vivo(
     ruta_py: str,
     slug: str,
@@ -777,6 +826,7 @@ def validar_scraper_en_vivo(
     html_muestra: str,
     ean_esperado: Optional[str] = None,
     contexto_respuesta: Optional[Dict[str, Any]] = None,
+    muestras_html_offline: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[bool, str, List[Dict[str, Any]], str, int]:
     ok_pag, msg_pag = verificar_soporte_paginacion(ruta_py)
     if not ok_pag:
@@ -849,6 +899,18 @@ def validar_scraper_en_vivo(
                 ), [], "", 0
     except Exception as e:
         return False, f"Error en extraer_producto ({type(e).__name__}): {e}", [], "", 0
+
+    # Diagnóstico sobre fichas ya descargadas; no añade requests ni llamadas Gemini.
+    # Es una métrica complementaria y no modifica el gate de aprobación.
+    cobertura_offline = auditar_cobertura_muestras_offline(mod, muestras_html_offline)
+    if cobertura_offline["muestras"]:
+        print(
+            "[LAB OFFLINE] "
+            f"{cobertura_offline['con_producto_valido']}/{cobertura_offline['muestras']} "
+            f"fichas con producto válido; EAN coincidente="
+            f"{cobertura_offline['ean_coincidente']}/{cobertura_offline['muestras']}.",
+            flush=True,
+        )
 
     test_db = os.path.abspath(os.path.join(OUT_DIR, f"test_{slug}.db"))
     eliminar_archivo_seguro(test_db)
@@ -996,7 +1058,13 @@ def validar_scraper_en_vivo(
         gemini_ok, gemini_msg = auditar_calidad_semantica_gemini(muestras_ok[:MIN_PRODUCTOS_VALIDACION], dominio_origen=url_muestra)
         if not gemini_ok:
             return False, f"{gemini_msg} | {diag_db}", muestras_ok, logs_txt, duracion
-        return True, f"OK ({cant_ok} productos + validación estructural + {gemini_msg} + paginación en {duracion}s)", muestras_ok, logs_txt, duracion
+        resumen_cobertura = ""
+        if cobertura_offline["muestras"]:
+            resumen_cobertura = (
+                f" + laboratorio offline {cobertura_offline['con_producto_valido']}/"
+                f"{cobertura_offline['muestras']} fichas"
+            )
+        return True, f"OK ({cant_ok} productos + validación estructural + {gemini_msg} + paginación{resumen_cobertura} en {duracion}s)", muestras_ok, logs_txt, duracion
 
     cola_log = " | LOG_TAIL=" + " || ".join(logs_txt.splitlines()[-12:]) if logs_txt else ""
     return False, (
