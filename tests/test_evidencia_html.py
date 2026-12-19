@@ -15,7 +15,7 @@ class EvidenciaHtmlTests(unittest.TestCase):
         <div class="product-detail" data-product-id="42">Crema facial</div></body></html>
         """
         result = analizar_html_producto("https://tienda.example/producto/1", html)
-        self.assertEqual(result["interpretacion"], "product_structured_data", msg=str(result["extruct"]))
+        self.assertEqual(result["interpretacion"], "product_structured_data")
         self.assertIn("7791234567896", result["ean_like_values"])
         productos = result["extruct"]["productos"]
         self.assertTrue(productos)

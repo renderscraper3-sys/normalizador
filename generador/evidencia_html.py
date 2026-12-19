@@ -82,7 +82,7 @@ def _extraer_extruct(html: str, url: str) -> dict:
         datos = extruct.extract(
             html,
             base_url=url,
-            syntaxes=("json-ld", "microdata", "opengraph", "microformat"),
+            syntaxes=["json-ld", "microdata", "opengraph", "microformat"],
             uniform=True,
         )
         productos = _normalizar_productos_estructurados(datos)
