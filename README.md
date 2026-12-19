@@ -41,6 +41,25 @@ Repositorio: [renderscraper3-sys/normalizador](https://github.com/renderscraper3
 11. **Auditoría de mercados/calidad:** herramientas y workflows separados del scraping productivo.
 12. **Telemetría:** registra llamadas, consumo de tokens, errores, cooldowns, identidad de clave/proyecto y métricas de cada corrida.
 
+## Historial de hitos integrados
+
+Resumen de las principales mejoras acumuladas en `main` antes de esta actualización:
+
+| PR | Cambio principal |
+|---|---|
+| #13 | Instrumentación de colas limitada al código de cada scraper, resúmenes de eventos omitidos y persistencia explícita de SQLite/WAL aunque el supervisor cierre con error recuperable. |
+| #14 | Comprobación de disponibilidad de Gemini antes de generar; los cooldowns globales pausan la generación sin consumir intentos ni mandar tiendas a cuarentena. |
+| #15 | Recuperación controlada de tiendas en cuarentena por errores transitorios de Gemini y rechazos estructurales corregibles; se conserva el historial de fallos. |
+| #16 | Separación de estadísticas simuladas de pruebas respecto del consumo real y protección de la cancelación manual frente a continuaciones automáticas. |
+| #17 | Presupuesto de reintentos Gemini acotado, errores 400/INVALID_ARGUMENT sin fallback redundante y registro del motivo de cada generación/corrección. |
+| #18 | Triaje que prioriza tiendas sin oportunidad previa y reduce trabajo de pruebas duplicado dentro del workflow productivo. |
+| #19 | Worker independiente de auditoría semántica, con lotes controlados, validación de decisiones y escritura protegida en Supabase. |
+| #20 | Conservación del historial de URLs visitadas, correcciones de scrapers defectuosos y pipeline productivo sin disparo automático por push/merge. |
+| #21 | Reparación de credenciales y continuidad operativa del worker de auditoría semántica. |
+| #22 | Telemetría Gemini por key/proyecto, cooldown calculado según el reset de Google, eliminación de reintentos ocultos, logs de prompts/respuestas/subprocesos y README actualizado. |
+
+Estos hitos describen cambios de código y operación; no implican que todas las tiendas estén validadas ni que todos los productos estén normalizados. El estado real se determina por los diagnósticos y los registros de Supabase de cada ejecución.
+
 ## Arquitectura
 
 | Capa | Módulos | Responsabilidad |
