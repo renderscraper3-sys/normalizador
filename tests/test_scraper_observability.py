@@ -394,9 +394,11 @@ class ScraperObservabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             scraper = Path(tmp) / "scraper_test.py"
             scraper.write_text(
-                "from collections import deque\\n"
-                "cola_vacia = deque()\\n"
-                "cola_mixta_no_url = deque([1, 2])\\n",
+                "\n".join([
+                    "from collections import deque",
+                    "cola_vacia = deque()",
+                    "cola_mixta_no_url = deque([1, 2])",
+                ]) + "\n",
                 encoding="utf-8",
             )
             telemetry = Path(tmp) / "telemetria"
