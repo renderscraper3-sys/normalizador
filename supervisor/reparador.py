@@ -87,7 +87,7 @@ def consultar_gemini_reparacion(
         "REGLAS ESTRICTAS:\n"
         "1. Mantener `def extraer_producto(url: str, html: str) -> dict | None`, `--max-productos`, `--db` y tabla SQLite `productos`.\n"
         "2. PROHIBIDO usar `'Genérica'` o `'Sin Marca'` como fallback: si falta marca real, devolver `None`.\n"
-        "3. SITEMAPS XML: extraer `<loc>` con regex, nunca con `html.parser`.\n"
+        "3. SITEMAPS XML: parsear con `xml.etree.ElementTree`, obtener el nombre local de cada tag para soportar namespaces y admitir `.xml.gz`; como fallback usar regex de `loc` con prefijos opcionales. Nunca usar `html.parser`.\n"
         "4. En todo scraper (`scrapers_generados/`), conservar siempre `appendleft(` para fichas y `append(` para paginación, y evitar sintaxis `:=` o asignaciones encadenadas.\n"
         "5. Si solo hay 1 nivel de categoría real en la tienda, repetir `cat1` en `cat2` en vez de dejar `cat2` vacío.\n"
         "6. PROHIBIDO calcular o fabricar EANs sintéticos/artificiales a partir de IDs o SKUs: si no hay EAN real en el HTML/JSON-LD, devolver `None`.\n"
