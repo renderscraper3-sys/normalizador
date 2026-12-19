@@ -267,6 +267,27 @@ def lanzar_scraper_dominio(dominio: str, respetar_tope: bool = True) -> bool:
                 if os.path.isfile(runner_py)
                 else [sys.executable, "-u", ruta_py, "--db", final_db]
             )
+            # Registro explícito del comando y del contexto del subproceso.
+            # Nunca se vuelca el entorno completo: podría contener secretos.
+            cmd_event = {
+                "event": "SCRAPER_PROCESS_START",
+                "timestamp_epoch": time.time(),
+                "domain": dom_clean,
+                "pid_parent": os.getpid(),
+                "attempt_id": attempt_id,
+                "run_id": run_id,
+                "command": comando,
+                "cwd": out_abs,
+                "scraper_file": ruta_py,
+                "database": final_db,
+                "log_file": log_file,
+                "telemetry_dir": str(telemetria_dir),
+                "max_processes": MAX_PROCESOS_SIMULTANEOS,
+                "revisit_urls_opt_in": os.getenv("SCRAPER_REVISITAR_URLS", "0") == "1",
+            }
+            f_log.write("[SCRAPER CMD] " + json.dumps(cmd_event, ensure_ascii=False) + "\\n")
+            f_log.flush()
+            print("[SCRAPER CMD] " + json.dumps(cmd_event, ensure_ascii=False), flush=True)
             proc = subprocess.Popen(
                 comando,
                 cwd=out_abs,
