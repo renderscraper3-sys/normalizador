@@ -105,14 +105,16 @@ def _entrada(data: dict[str, Any], day: str, project: str, model: str) -> dict[s
         project, {}
     ).setdefault(model, {
         "requests": 0, "success": 0, "errors_429": 0, "errors_other": 0,
-        "tokens_in": 0, "tokens_out": 0, "by_reason": {}, "by_key": {},
+        "tokens_in": 0, "tokens_out": 0, "quota_counted_estimate": 0,
+        "quota_count_unknown": 0, "by_reason": {}, "by_key": {},
     })
 
 
 def _entrada_key(entry: dict[str, Any], key_id: str) -> dict[str, Any]:
     return entry.setdefault("by_key", {}).setdefault(key_id, {
         "requests": 0, "success": 0, "errors_429": 0, "errors_other": 0,
-        "tokens_in": 0, "tokens_out": 0, "by_reason": {},
+        "tokens_in": 0, "tokens_out": 0, "quota_counted_estimate": 0,
+        "quota_count_unknown": 0, "by_reason": {},
     })
 
 
@@ -199,12 +201,17 @@ def _registrar_resultado(
                 target["success"] = int(target.get("success", 0)) + 1
                 target["tokens_in"] = int(target.get("tokens_in", 0)) + max(0, int(tokens_in))
                 target["tokens_out"] = int(target.get("tokens_out", 0)) + max(0, int(tokens_out))
+                target["quota_counted_estimate"] = int(target.get("quota_counted_estimate", 0)) + 1
         elif status == "http_429":
             for target in (entry, key):
                 target["errors_429"] = int(target.get("errors_429", 0)) + 1
         else:
             for target in (entry, key):
                 target["errors_other"] = int(target.get("errors_other", 0)) + 1
+                if status in {"http_400", "http_503"}:
+                    target["quota_counted_estimate"] = int(target.get("quota_counted_estimate", 0)) + 1
+                elif status in {"timeout", "error"}:
+                    target["quota_count_unknown"] = int(target.get("quota_count_unknown", 0)) + 1
         data["updated_at"] = now.isoformat()
 
     _actualizar(mutate)
@@ -275,7 +282,7 @@ def calcular_cooldown_429(mensaje: str, ahora: datetime | None = None) -> tuple[
     retry = _retry_info_seconds(texto)
     diario = bool(re.search(r"PerDay|requests? per day|daily.{0,30}quota|RPD|per.day", texto, re.I))
     if diario:
-        reset = proximo_reinicio()
+        reset = datetime.combine(ahora.date() + timedelta(days=1), dt_time.min, tzinfo=ZONA_CUOTA)
         hasta_reset = max(1, int((reset - ahora).total_seconds()))
         segundos = min(retry, hasta_reset) if retry else hasta_reset
         return segundos, "RPD_midnight_pacific", ahora + timedelta(seconds=segundos)
@@ -296,7 +303,7 @@ def obtener_reporte_diario() -> str:
         f"📅 Día de cuota: {day} (Pacific Time)",
         f"🔄 Próximo reinicio RPD: {reset_pt.strftime('%d/%m/%Y %H:%M %Z')} / {reset_local}",
         "Cuotas Google: por proyecto y modelo; varias API keys del mismo proyecto comparten cuota.",
-        "Contadores propios: intentos observados, éxitos, errores, tokens y huella individual de cada key.",
+        "Contadores propios: intentos observados, éxitos, errores y tokens. RPD es una estimación por respuestas; contrastar el uso total con Google Cloud Monitoring.",
     ]
     if not projects:
         lines.append("Todavía no hay solicitudes registradas hoy.")
@@ -306,8 +313,12 @@ def obtener_reporte_diario() -> str:
         for model, stats in sorted(models.items()):
             requests = int(stats.get("requests", 0))
             limit = limits.get(project, {}).get(model)
-            percent = f"{min(999.9, requests * 100 / limit):.1f}%" if limit else "N/D"
-            limit_text = f"{requests}/{limit} RPD" if limit else f"{requests} intentos · límite no configurado"
+            quota_estimate = int(stats.get("quota_counted_estimate", stats.get("success", 0)))
+            percent = f"{min(999.9, quota_estimate * 100 / limit):.1f}%" if limit else "N/D"
+            limit_text = (
+                f"{quota_estimate}/{limit} RPD estimado"
+                if limit else f"{requests} intentos · límite no configurado"
+            )
             lines.append(
                 f"• {html.escape(str(model))}: <b>{percent}</b> ({limit_text}) | "
                 f"OK {int(stats.get('success', 0))} | 429 {int(stats.get('errors_429', 0))} | "
@@ -318,7 +329,8 @@ def obtener_reporte_diario() -> str:
                 lines.append(
                     f"  ↳ key …{fingerprint[-8:]}: intentos {int(key_stats.get('requests', 0))}, "
                     f"OK {int(key_stats.get('success', 0))}, 429 {int(key_stats.get('errors_429', 0))}, "
-                    f"otros {int(key_stats.get('errors_other', 0))}, tokens "
+                    f"otros {int(key_stats.get('errors_other', 0))}, cuota_est. "
+                f"{int(key_stats.get('quota_counted_estimate', key_stats.get('success', 0)))}, tokens "
                     f"{int(key_stats.get('tokens_in', 0)):,}/{int(key_stats.get('tokens_out', 0)):,}"
                 )
     if not limits:
