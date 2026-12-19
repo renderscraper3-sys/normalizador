@@ -74,7 +74,7 @@ def _persistir_cierre_worker(
 ) -> None:
     """Guarda cola, reporte, manifiesto y respaldos antes de abandonar el worker."""
     print(
-        f"\\n[CIERRE COOPERATIVO] {motivo}; quedan {max(0, restantes)} tiendas por generar.",
+        f"\n[CIERRE COOPERATIVO] {motivo}; quedan {max(0, restantes)} tiendas por generar.",
         flush=True,
     )
     guardar_progreso(progreso, sync_nube=True)
