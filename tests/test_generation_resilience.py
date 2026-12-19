@@ -178,6 +178,40 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertEqual(diagnostico["cola"]["pendientes"], 12)
 
 
+    def test_crawl_diagnostic_does_not_treat_grid_eans_as_product_pages(self):
+        html = """
+        <html><head><title>Tienda ROY</title></head>
+        <body><h1>Juguetería y librería online</h1>
+        <div class="product-grid">7792216003991 7798100967073 7790040153011</div>
+        </body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "home.html").write_text(html, encoding="utf-8")
+            estado = {
+                "http": {
+                    "requests": 4, "http_2xx": 4, "http_3xx": 0,
+                    "http_4xx": 0, "http_5xx": 0, "exceptions": 0,
+                    "html_responses": 4, "product_candidates": 0,
+                },
+                "snapshots": [{
+                    "file": "home.html",
+                    "url": "https://shop.example/",
+                    "http_status": 200,
+                    "snapshot_kind": "html",
+                    "product_candidate": False,
+                    "product_jsonld": 0,
+                    "product_microdata": 0,
+                    "gtin_itemprop": 0,
+                    "ean_like_values": 3,
+                    "html_chars": len(html),
+                }],
+            }
+            diagnostico = construir_diagnostico_crawl(tmp, estado)
+        self.assertIn(
+            "HAY_HTML_PERO_NO_SE_DETECTAN_PRODUCTOS",
+            diagnostico["hipotesis_no_concluyente"],
+        )
+
     def test_offline_sample_lab_measures_multiple_cached_pages(self):
         class FakeScraper:
             @staticmethod
