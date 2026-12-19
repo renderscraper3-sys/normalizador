@@ -4,8 +4,6 @@ No descarga páginas, no genera productos y no sustituye la validación de catá
 Analiza únicamente HTML ya descargado por la radiografía y devuelve evidencia acotada.
 """
 from __future__ import annotations
-
-import json
 import re
 from typing import Any
 from urllib.parse import urlparse
@@ -13,12 +11,12 @@ from urllib.parse import urlparse
 _MAX_PRODUCTS = 5
 _MAX_TEXT = 220
 _MAX_FIELDS = 18
-_EAN_RE = re.compile(r"(?<!\\d)(?:\\d{8}|\\d{12,14})(?!\\d)")
+_EAN_RE = re.compile(r"(?<!\d)(?:\d{8}|\d{12,14})(?!\d)")
 _PRODUCT_TYPES = {"product", "individualproduct", "productmodel", "someproducts"}
 
 
 def _compact(value: Any, limit: int = _MAX_TEXT) -> str:
-    return re.sub(r"\\s+", " ", str(value or "")).strip()[:limit]
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
 
 
 def _as_list(value: Any) -> list:
