@@ -1,0 +1,68 @@
+name: Auditoría semántica controlada del catálogo
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: Productos por llamada Gemini (máximo 60)
+        required: true
+        default: "20"
+        type: string
+      max_batches:
+        description: Máximo de llamadas por ejecución
+        required: true
+        default: "1"
+        type: string
+      dry_run:
+        description: Simular sin escribir en Supabase
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auditoria-semantica-catalogo
+  cancel-in-progress: false
+
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Compilar y probar worker
+        run: |
+          python -m compileall -q ops/auditar_productos_semantica.py core/validacion_producto.py
+          python -m unittest tests.test_semantic_audit_worker -v
+
+      - name: Auditar lote controlado
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          AUDIT_BATCH_SIZE: ${{ inputs.batch_size }}
+          AUDIT_MAX_BATCHES: ${{ inputs.max_batches }}
+        run: |
+          args="--batch-size ${AUDIT_BATCH_SIZE} --max-batches ${AUDIT_MAX_BATCHES}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args="$args --dry-run"; fi
+          python ops/auditar_productos_semantica.py $args
