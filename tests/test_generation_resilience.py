@@ -162,6 +162,36 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertEqual(resultado["cobertura_pct"], 100.0)
         self.assertEqual(validar.call_count, 2)
 
+    def test_offline_sample_lab_distinguishes_valid_product_from_reference_ean_match(self):
+        class FakeScraper:
+            @staticmethod
+            def extraer_producto(url, html):
+                return {"ean": "4006381333931"}
+
+        from unittest.mock import patch
+        with patch("generador.validador._validar_dict_producto", return_value=(True, "")):
+            resultado = auditar_cobertura_muestras_offline(
+                FakeScraper,
+                [{"url": "https://shop.example/other", "ean_esperado": "5901234123457", "html": "cached"}],
+            )
+        self.assertEqual(resultado["con_producto_valido"], 1)
+        self.assertEqual(resultado["ean_coincidente"], 0)
+        self.assertIn("EAN de referencia no extraído", resultado["resultados"][0]["error"])
+
+    def test_compact_radiography_never_includes_cached_raw_html(self):
+        from generador.sintetizador import compactar_radiografia_para_prompt
+        radiografia = {
+            "dominio": "shop.example",
+            "_muestras_html_offline": [{
+                "url": "https://shop.example/a",
+                "ean_esperado": "4006381333931",
+                "html": "PRIVATE_RAW_HTML_SENTINEL",
+            }],
+        }
+        compactada = compactar_radiografia_para_prompt(radiografia)
+        self.assertNotIn("PRIVATE_RAW_HTML_SENTINEL", repr(compactada))
+        self.assertNotIn("_muestras_html_offline", compactada)
+
     def test_offline_sample_lab_reports_extractor_exceptions(self):
         class FakeScraper:
             @staticmethod
