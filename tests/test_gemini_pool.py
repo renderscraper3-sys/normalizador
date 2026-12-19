@@ -3,6 +3,7 @@ import os
 import tempfile
 import time
 import unittest
+from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from core import gemini_pool, gemini_usage
@@ -58,6 +59,23 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         gemini_pool._CACHE_RESPUESTAS.update(self._old_cache)
         gemini_pool._STATS_TOKENS.update(self._old_stats)
         self._tmp.cleanup()
+
+    def test_sdk_hidden_retries_and_continuations_are_disabled(self):
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value.text = "generated"
+        with patch.object(gemini_pool.genai, "Client", return_value=fake_client), patch.object(
+            gemini_pool, "_registrar_uso"
+        ):
+            result = gemini_pool._llamar_sync(
+                "api-secret", "model-a", "prompt", proyecto="project-a",
+                nombre_variable="GEMINI_API_KEY", motivo="generacion_inicial",
+                inicio=time.perf_counter(),
+            )
+        self.assertEqual(result, "generated")
+        http_options = gemini_pool.genai.Client.call_args.kwargs["http_options"]
+        self.assertEqual(http_options.retry_options.attempts, 1)
+        config = fake_client.models.generate_content.call_args.kwargs["config"]
+        self.assertFalse(config.automatic_continuation)
 
     def test_api_key_diagnostics_never_expose_values_and_detect_duplicates(self):
         with patch.dict(os.environ, {
