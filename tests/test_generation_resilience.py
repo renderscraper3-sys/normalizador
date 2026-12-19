@@ -80,6 +80,14 @@ class GenerationResilienceTests(unittest.TestCase):
         feedback = construir_feedback_generacion("PRODUCT_QUALITY_REJECTED: CAT2_ES_NOMBRE_DE_PRODUCTO")
         self.assertIn("El último elemento del BreadcrumbList", feedback)
 
+    def test_sku_source_static_rejection_has_specific_repair_feedback(self):
+        feedback = construir_feedback_generacion(
+            "EAN_SOURCE_USES_SKU: el extractor usa SKU como fallback"
+        )
+        self.assertIn("Elimina ese fallback", feedback)
+        self.assertIn("únicamente gtin/gtin8/gtin12/gtin13/gtin14", feedback)
+        self.assertIn("No intentes convertir ni validar el SKU", feedback)
+
     def test_category_repair_feedback_merges_sources_and_preserves_hierarchy(self):
         feedback = construir_feedback_generacion(
             "PRODUCT_QUALITY_REJECTED: BAD_CATEGORY; cat1/cat2 no coinciden con Product.category"
