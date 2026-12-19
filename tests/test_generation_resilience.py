@@ -16,7 +16,7 @@ from generador.validador import (
 class GenerationResilienceTests(unittest.TestCase):
 
     def test_persisted_failed_candidate_and_feedback_are_reused_only_for_same_domain(self):
-        codigo = "def extraer_producto(url, html):\\n    return None\\n" + ("# scraper\\n" * 20)
+        codigo = "def extraer_producto(url, html):\n    return None\n" + ("# scraper\n" * 20)
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp, "scraper_shop.py")
             ruta.write_text(codigo, encoding="utf-8")
@@ -26,7 +26,7 @@ class GenerationResilienceTests(unittest.TestCase):
                         "intentos": 1,
                         "ultimo_error": (
                             "Solo 0/10 válidos. HTML_CON_SENALES_DE_PRODUCTO "
-                            "DIAGNOSTICO_AUTOMATICO={\\"hipotesis_no_concluyente\\":\\"HTML_CON_SENALES_DE_PRODUCTO\\"}"
+                            "DIAGNOSTICO_AUTOMATICO=señales verificadas"
                         ),
                     }
                 }
