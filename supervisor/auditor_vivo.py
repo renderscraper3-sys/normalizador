@@ -33,6 +33,7 @@ from core.scraper_telemetria import (
     ultimo_estado_por_dominio,
     evaluar_rendimiento_intento,
     cargar_evidencias_html,
+    reconciliar_anomalia_con_delta_sqlite,
 )
 from generador.radiografia import registrar_fallo_sensor
 from core.telegram_notifier import tg_enviar_mensaje
@@ -42,6 +43,7 @@ from supervisor.reparador import (
     consultar_gemini_reparacion,
     ejecutar_plan_multi_archivo,
     relanzar_scraper_en_vivo,
+    smoke_test_aprobado,
 )
 
 
@@ -184,7 +186,9 @@ def diagnosticar_terminales(
                 elif urls_delta >= 120 and productos_delta is not None and productos_delta < 3 and guardadas_log in (None, 0):
                     anomalia = f"RENDIMIENTO_MUY_BAJO ({urls_delta} URLs; {productos_delta} filas nuevas)"
             elif estado_ejecucion == "completed":
-                anomalia_eval = str(rendimiento.get("anomalia") or "")
+                anomalia_eval = reconciliar_anomalia_con_delta_sqlite(
+                    str(rendimiento.get("anomalia") or ""), productos_delta
+                )
                 if anomalia_eval:
                     anomalia = (
                         f"{anomalia_eval} (URLs nuevas={urls_delta}; filas nuevas={productos_delta}; "
