@@ -265,7 +265,9 @@ def ordenar_pendientes_por_fallos(
         dominio = quitar_www(str(tienda.get("dominio") or ""))
         registro = fallos.get(dominio, {})
         intentos = int(registro.get("intentos", 0) or 0) if isinstance(registro, dict) else 0
-        return (intentos > 0, intentos, -int(score), dominio)
+        retry_after = float(registro.get("reintento_despues_epoch", 0) or 0) if isinstance(registro, dict) else 0.0
+        en_espera_http = retry_after > time.time()
+        return (en_espera_http, intentos > 0, intentos, -int(score), dominio)
 
     return sorted(evaluadas, key=clave)
 
