@@ -266,7 +266,13 @@ def ejecutar_cierre_limpio_cloud(motivo: str) -> None:
         detenidos = _detener_scrapers_con_timeout(timeout_seg=10.0)
 
         registrar_log("[CIERRE LIMPIO][3/5] Sincronizando SQLite a Supabase sin rotaciones...")
-        subidas = sincronizar_todas_las_dbs(permitir_rotacion=False)
+        # Durante el cierre no quedan escritores SQLite activos. Se amplía el
+        # presupuesto de lotes para drenar el backlog acumulado, sin cambiar
+        # el límite conservador de las sincronizaciones durante el scraping.
+        subidas = sincronizar_todas_las_dbs(
+            permitir_rotacion=False,
+            max_lotes_por_sync=20,
+        )
 
         registrar_log("[CIERRE LIMPIO][4/5] Respaldando scrapers y estado...")
         scrapers_respaldados = respaldar_scrapers_generados_cloud()
