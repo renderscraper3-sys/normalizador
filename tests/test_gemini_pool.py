@@ -63,7 +63,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
     def test_sdk_hidden_retries_and_continuations_are_disabled(self):
         fake_client = MagicMock()
         fake_client.models.generate_content.return_value.text = "generated"
-        with patch.object(gemini_pool.genai, "Client", return_value=fake_client), patch.object(
+        with patch.object(gemini_pool.genai, "Client", return_value=fake_client) as client_ctor, patch.object(
             gemini_pool, "_registrar_uso"
         ):
             result = gemini_pool._llamar_sync(
@@ -72,7 +72,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
                 inicio=time.perf_counter(),
             )
         self.assertEqual(result, "generated")
-        http_options = gemini_pool.genai.Client.call_args.kwargs["http_options"]
+        http_options = client_ctor.call_args.kwargs["http_options"]
         self.assertEqual(http_options.retry_options.attempts, 1)
         config = fake_client.models.generate_content.call_args.kwargs["config"]
         self.assertFalse(config.automatic_continuation)
@@ -251,7 +251,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         error = RuntimeError("429 RESOURCE_EXHAUSTED Please retry in 1h0m0s. {'retryDelay': '3600s'}")
         calls = []
 
-        def fake_call(api_key, modelo, *_args):
+        def fake_call(api_key, modelo, *_args, **_kwargs):
             calls.append((api_key, modelo))
             raise error
 
