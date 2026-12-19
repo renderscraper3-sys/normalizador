@@ -190,7 +190,7 @@ def verificar_fuente_ean_segura(src: str, filename: str = "<scraper>") -> Tuple[
                 if nombre in alias_sku:
                     return True
             if isinstance(parte, ast.Constant) and isinstance(parte.value, str):
-                if re.search(r"(?:\\bsku\\b|data-product_sku|\\.sku)", parte.value, re.I):
+                if re.search(r"(?:\bsku\b|data-product_sku|\.sku)", parte.value, re.I):
                     return True
             if isinstance(parte, ast.Call) and isinstance(parte.func, ast.Attribute):
                 if parte.func.attr.lower() == "get" and parte.args and texto_literal(parte.args[0]) == "sku":
