@@ -141,6 +141,7 @@ Si dos claves pertenecen al mismo proyecto, asignarles el mismo valor. No coloca
 - El pool rota el orden de las claves entre consultas para repartir oportunidades entre todas, en lugar de comenzar siempre por la primera.
 - Las claves disponibles no multiplican automáticamente los reintentos.
 - Se puede configurar `GEMINI_MAX_INTENTOS_POR_CONSULTA`; el workflow productivo lo fija en `4`.
+- Los reintentos HTTP automáticos del SDK están desactivados (`HttpRetryOptions(attempts=1)`) y también la continuación automática de respuestas. Cada intento del pool equivale así a una petición HTTP observable.
 - Los errores de solicitud permanente (por ejemplo, 400/INVALID_ARGUMENT) no se reintentan cambiando de clave.
 - Los errores temporales se registran y se prueban alternativas disponibles dentro del presupuesto.
 
@@ -166,8 +167,9 @@ Por intento:
 - Nombre de variable y huella de la API key (nunca el secreto).
 - Proyecto configurado o estado explícito `sin_asignar`.
 - Modelo, motivo (generación inicial, corrección, reparación, auditoría, etc.) y número de intento.
-- Estado: iniciado, éxito, HTTP 429, HTTP 400, HTTP 503, timeout u otro error.
+- Estado: iniciado, éxito, HTTP 429, HTTP 400, HTTP 5xx, timeout u otro error.
 - Duración, tamaño/hash del prompt, tamaño de respuesta y tokens de entrada/salida cuando Google los informa.
+- Con `GEMINI_LOG_PROMPTS=1`, texto completo (limitado a 100.000 caracteres por defecto) del prompt y de la respuesta generada, con redacción de patrones comunes de credenciales.
 - `RetryInfo`, tipo de cuota detectado y hora estimada de reintento.
 
 Archivos:
@@ -179,9 +181,9 @@ Archivos:
 | `scrapers_generados/gemini_cooldowns.json` | Bloqueos temporales persistidos por proyecto/modelo o huella/modelo si falta el mapeo. |
 | `scrapers_generados/metricas_corrida_<run>.json` | Resumen de consumo y métricas de la corrida. |
 
-El prompt completo se incorpora al JSONL cuando `GEMINI_LOG_PROMPTS=1`, con un máximo configurable de caracteres y redacción de patrones comunes de credenciales. El workflow productivo activa este registro y publica los archivos como artifact. Los prompts pueden contener fragmentos HTML y datos públicos de las tiendas; revisar los artifacts antes de compartirlos fuera del equipo.
+El prompt y la respuesta completa se incorporan al JSONL cuando `GEMINI_LOG_PROMPTS=1`, con un máximo configurable de caracteres y redacción de patrones comunes de credenciales. El workflow productivo activa este registro y publica los archivos como artifact. Los prompts pueden contener fragmentos HTML y datos públicos de las tiendas; revisar los artifacts antes de compartirlos fuera del equipo.
 
-**Límite de observabilidad:** el ledger cuenta las llamadas realizadas por este worker. No puede observar llamadas hechas desde AI Studio, otras aplicaciones o procesos que usen el mismo proyecto. La fuente externa para contrastar consumo total del proyecto es Google AI Studio/Cloud Monitoring; las métricas de Google pueden tener demora.
+**Límite de observabilidad:** el ledger cuenta las llamadas realizadas por este worker. No puede observar llamadas hechas desde AI Studio, otras aplicaciones o procesos que usen el mismo proyecto. La estimación RPD del ledger cuenta éxitos y respuestas 400/5xx observadas; excluye 429 de cuota y separa timeouts/errores ambiguos como desconocidos. No es una factura ni una lectura exacta del contador de Google. La fuente externa para contrastar consumo total del proyecto es Google AI Studio/Cloud Monitoring; las métricas de Google pueden tener demora.
 
 ### Configuración de límites RPD
 
