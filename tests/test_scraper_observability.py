@@ -257,11 +257,13 @@ class ScraperObservabilityTests(unittest.TestCase):
             scraper = os.path.join(tmp, "scraper_store.py")
             with open(scraper, "w", encoding="utf-8") as f:
                 f.write(
-                    "import xml.etree.ElementTree as ET\n"
-                    "def extraer_sitemaps_o_links(xml, base_netloc):\n"
-                    "    root = ET.fromstring(xml)\n"
+                    "import xml.etree.ElementTree as ET\\n"
+                    "def extraer_sitemaps_o_links(xml, base_netloc):\\n"
+                    "    root = ET.fromstring(xml)\\n"
                     "    return [node.text.strip() for node in root.iter() "
-                    "if node.tag.rsplit('}', 1)[-1] == 'loc' and node.text]\n"
+                    "if node.tag.rsplit('}', 1)[-1] == 'loc' and node.text]\\n"
+                    "def main():\\n"
+                    "    return extraer_sitemaps_o_links('<sitemapindex/>', 'www.store.example.com.ar')\\n"
                 )
             evidencia = [{
                 "url": "https://www.store.example.com.ar/sitemap.xml",
@@ -275,11 +277,17 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertTrue(resultado["ok"], resultado["motivo"])
             self.assertEqual(resultado["urls_descubiertas"], 1)
 
-            evidencia[0]["xml"] = "<s:sitemapindex xmlns:s='urn:test'><s:sitemap><s:loc>https://evil.example/sitemap.xml</s:loc></s:sitemap></s:sitemapindex>"
+            evidencia[0]["xml"] = (
+                "<s:sitemapindex xmlns:s='urn:test'><s:sitemap>"
+                "<s:loc>https://www.store.example.com.ar/sitemap-products.xml</s:loc>"
+                "<s:loc>https://evil.example/sitemap.xml</s:loc>"
+                "</s:sitemap></s:sitemapindex>"
+            )
             rechazado = probar_descubrimiento_sitemap_con_evidencia(
                 scraper, "store.example.com.ar", evidencia
             )
             self.assertFalse(rechazado["ok"])
+            self.assertEqual(rechazado["urls_externas"], 1)
 
     def test_parser_smoke_test_requires_a_real_valid_product(self):
         with tempfile.TemporaryDirectory() as tmp:
