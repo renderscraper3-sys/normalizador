@@ -10,8 +10,11 @@ from core import gemini_pool, gemini_usage
 
 class GeminiPoolResilienceTests(unittest.TestCase):
     def setUp(self):
+        self._old_rotation = gemini_pool._INDICE_ROTACION_KEYS
+        gemini_pool._INDICE_ROTACION_KEYS = 0
         self._old_path = gemini_pool._RUTA_ESTADO_COOLDOWN
         self._old_usage_path = gemini_usage.RUTA_USO
+        self._old_events_path = gemini_usage.RUTA_EVENTOS
         self._old_cooldowns = dict(gemini_pool._COOLDOWNS)
         self._old_loaded = gemini_pool._ESTADO_CARGADO
         self._old_state = dict(gemini_pool._ESTADO_GEMINI)
@@ -23,6 +26,7 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         # Las pruebas mockean la API, por lo que sus contadores nunca deben
         # contaminar el archivo de consumo real del runner.
         gemini_usage.RUTA_USO = os.path.join(self._tmp.name, "usage.json")
+        gemini_usage.RUTA_EVENTOS = os.path.join(self._tmp.name, "requests.jsonl")
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._ESTADO_CARGADO = False
         gemini_pool._ESTADO_GEMINI.update({
@@ -42,6 +46,8 @@ class GeminiPoolResilienceTests(unittest.TestCase):
     def tearDown(self):
         gemini_pool._RUTA_ESTADO_COOLDOWN = self._old_path
         gemini_usage.RUTA_USO = self._old_usage_path
+        gemini_usage.RUTA_EVENTOS = self._old_events_path
+        gemini_pool._INDICE_ROTACION_KEYS = self._old_rotation
         gemini_pool._COOLDOWNS.clear()
         gemini_pool._COOLDOWNS.update(self._old_cooldowns)
         gemini_pool._ESTADO_CARGADO = self._old_loaded
@@ -181,6 +187,18 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self.assertIn("Key #2/2", label)
         self.assertEqual(call.call_args.args[0], "key-two")
 
+
+    def test_default_request_budget_stays_at_four_with_six_keys(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one", "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_API_KEY_3": "key-three", "GEMINI_API_KEY_4": "key-four",
+            "GEMINI_API_KEY_5": "key-five", "GEMINI_API_KEY_6": "key-six",
+        }, clear=True), patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a", "model-b"]), patch.object(
+            gemini_pool, "_llamar_sync", side_effect=RuntimeError("429 RESOURCE_EXHAUSTED RetryInfo {'retryDelay': '60s'}")
+        ) as call:
+            with self.assertRaises(RuntimeError):
+                gemini_pool.consultar_gemini_con_pool("prompt-six-keys")
+        self.assertEqual(call.call_count, 4)
 
     def test_request_budget_tries_all_primary_keys_before_model_fallback(self):
         error = RuntimeError("429 RESOURCE_EXHAUSTED Please retry in 1h0m0s. {'retryDelay': '3600s'}")
