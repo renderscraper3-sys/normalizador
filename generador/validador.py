@@ -739,7 +739,7 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
                     str(x)[:180] for x in (scrapling.get("nodos_candidatos") or [])[:2]
                 ]
                 senales_producto = senales_producto or bool(
-                    productos or evidencia.get("ean_like_values") or pagina["product_candidate"]
+                    productos or pagina["product_candidate"]
                 )
             except (OSError, ValueError, TypeError) as exc:
                 pagina["error_lectura_snapshot"] = f"{type(exc).__name__}: {str(exc)[:100]}"
