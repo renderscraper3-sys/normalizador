@@ -184,37 +184,37 @@ def _registrar_evento_cola(accion: str, item: Any, motivo: str = "", **extra: An
         print(f"[QUEUE_LOG_ERROR] {type(exc).__name__}: {str(exc)[:160]}", flush=True)
 
 def _extraer_resumen_html(html: str) -> Dict[str, Any]:
-    title = re.search(r"<title\\b[^>]*>(.*?)</title>", html, re.I | re.S)
-    h1 = re.search(r"<h1\\b[^>]*>(.*?)</h1>", html, re.I | re.S)
+    title = re.search(r"<title\b[^>]*>(.*?)</title>", html, re.I | re.S)
+    h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", html, re.I | re.S)
     product_jsonld = len(re.findall(
-        r'"@type"\\s*:\\s*(?:\\[\\s*)?"Product"',
+        r'"@type"\s*:\s*(?:\[\s*)?"Product"',
         html,
         re.I,
     ))
     product_microdata = len(re.findall(
-        r'itemtype\\s*=\\s*["\'][^"\']*Product[^"\']*["\']',
+        r'itemtype\s*=\s*["\'][^"\']*Product[^"\']*["\']',
         html,
         re.I,
     ))
     gtin_itemprop = len(re.findall(
-        r'itemprop\\s*=\\s*["\'][^"\']*(?:gtin|barcode|ean)[^"\']*["\']',
+        r'itemprop\s*=\s*["\'][^"\']*(?:gtin|barcode|ean)[^"\']*["\']',
         html,
         re.I,
     ))
     og_product = bool(re.search(
-        r'<meta\\b[^>]*property\\s*=\\s*["\']og:type["\'][^>]*content\\s*=\\s*["\']product["\']',
+        r'<meta\b[^>]*property\s*=\s*["\']og:type["\'][^>]*content\s*=\s*["\']product["\']',
         html,
         re.I,
     ))
     product_meta = og_product or bool(re.search(
-        r'<meta\\b[^>]*(?:property|name)\\s*=\\s*["\']product:(?:price:amount|brand|availability)["\']',
+        r'<meta\b[^>]*(?:property|name)\s*=\s*["\']product:(?:price:amount|brand|availability)["\']',
         html,
         re.I,
     ))
-    ean_count = len(set(re.findall(r"(?<!\\d)\\d{8,14}(?!\\d)", html)))
+    ean_count = len(set(re.findall(r"(?<!\d)\d{8,14}(?!\d)", html)))
 
     def texto(match):
-        return re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", " ", match.group(1))).strip()[:160] if match else ""
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", match.group(1))).strip()[:160] if match else ""
 
     return {
         "title": texto(title),
