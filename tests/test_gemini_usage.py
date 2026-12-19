@@ -11,10 +11,13 @@ class GeminiUsageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.old_path = gemini_usage.RUTA_USO
+        self.old_events = gemini_usage.RUTA_EVENTOS
         gemini_usage.RUTA_USO = os.path.join(self.tmp.name, "usage.json")
+        gemini_usage.RUTA_EVENTOS = os.path.join(self.tmp.name, "requests.jsonl")
 
     def tearDown(self):
         gemini_usage.RUTA_USO = self.old_path
+        gemini_usage.RUTA_EVENTOS = self.old_events
         self.tmp.cleanup()
 
     def test_groups_keys_by_declared_project_and_reports_percent(self):
@@ -46,6 +49,38 @@ class GeminiUsageTests(unittest.TestCase):
         self.assertIn("12 in / 5 out", report)
         self.assertNotIn("secret-one", report)
         self.assertNotIn("secret-two", report)
+
+    def test_daily_quota_waits_only_until_midnight_pacific(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime(2026, 12, 18, 23, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
+        seconds, kind, reset = gemini_usage.calcular_cooldown_429(
+            "429 GenerateRequestsPerDayPerProjectPerModel-FreeTier", ahora=now
+        )
+        self.assertEqual(seconds, 3600)
+        self.assertEqual(kind, "RPD_midnight_pacific")
+        self.assertEqual(reset.hour, 0)
+        self.assertEqual(reset.day, 19)
+
+    def test_daily_retry_info_is_capped_by_earlier_midnight_reset(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime(2026, 12, 18, 23, 59, tzinfo=ZoneInfo("America/Los_Angeles"))
+        seconds, kind, _reset = gemini_usage.calcular_cooldown_429(
+            "429 PerDay quota exceeded RetryInfo {'retryDelay': '3600s'}", ahora=now
+        )
+        self.assertEqual(seconds, 60)
+        self.assertEqual(kind, "RPD_midnight_pacific")
+
+    def test_per_minute_quota_uses_google_retry_info(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime(2026, 12, 18, 12, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
+        seconds, kind, _reset = gemini_usage.calcular_cooldown_429(
+            "429 requests per minute RetryInfo {'retryDelay': '125s'}", ahora=now
+        )
+        self.assertEqual(seconds, 125)
+        self.assertEqual(kind, "RetryInfo")
 
     def test_unmapped_key_does_not_claim_a_quota_percentage(self):
         with patch.dict(os.environ, {}, clear=True):
