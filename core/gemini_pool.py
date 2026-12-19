@@ -154,7 +154,7 @@ def _id_cooldown(api_key: str, modelo: str, nombre_variable: str = "") -> str:
 
 
 def _cargar_cooldowns_locked() -> None:
-    global _ESTADO_CARGADO
+    global _ESTADO_CARGADO, _INDICE_ROTACION_KEYS
     if _ESTADO_CARGADO:
         return
     _ESTADO_CARGADO = True
@@ -162,6 +162,11 @@ def _cargar_cooldowns_locked() -> None:
         with open(_RUTA_ESTADO_COOLDOWN, "r", encoding="utf-8") as f:
             data = json.load(f)
         registros = data.get("cooldowns", {}) if isinstance(data, dict) else {}
+        if isinstance(data, dict):
+            try:
+                _INDICE_ROTACION_KEYS = max(0, int(data.get("rotation_index", 0)))
+            except (TypeError, ValueError):
+                _INDICE_ROTACION_KEYS = 0
         ahora = time.time()
         if isinstance(registros, dict):
             for clave, hasta in registros.items():
@@ -188,7 +193,11 @@ def _guardar_cooldowns_locked() -> None:
     try:
         with open(temporal, "w", encoding="utf-8") as f:
             json.dump(
-                {"version": 1, "cooldowns": vigentes},
+                {
+                    "version": 2,
+                    "cooldowns": vigentes,
+                    "rotation_index": int(_INDICE_ROTACION_KEYS),
+                },
                 f,
                 ensure_ascii=False,
                 separators=(",", ":"),
@@ -371,8 +380,10 @@ def consultar_gemini_con_pool(
         max_intentos = default_max
 
     with _LOCK_POOL:
+        _cargar_cooldowns_locked()
         inicio_rotacion = _INDICE_ROTACION_KEYS % len(keys)
         _INDICE_ROTACION_KEYS = (_INDICE_ROTACION_KEYS + 1) % len(keys)
+        _guardar_cooldowns_locked()
     keys_ordenadas = keys[inicio_rotacion:] + keys[:inicio_rotacion]
     indice_original = {key: keys.index(key) + 1 for key in keys}
 
