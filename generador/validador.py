@@ -745,7 +745,9 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
                 pagina["error_lectura_snapshot"] = f"{type(exc).__name__}: {str(exc)[:100]}"
         else:
             senales_producto = senales_producto or bool(
-                pagina["product_jsonld_detectado"] or pagina["ean_like_detectados"]
+                pagina["product_jsonld_detectado"]
+                or pagina["product_microdata_detectado"]
+                or pagina["gtin_itemprop_detectado"]
                 or pagina["product_candidate"]
             )
         snapshots.append(pagina)
