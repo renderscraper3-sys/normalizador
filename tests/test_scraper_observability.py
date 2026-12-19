@@ -26,6 +26,7 @@ from supervisor.auditor_vivo import diagnosticar_terminales
 from supervisor.reparador import (
     probar_extractor_con_evidencia,
     probar_descubrimiento_sitemap_con_evidencia,
+    consultar_gemini_reparacion,
 )
 
 
@@ -214,6 +215,42 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(len(evidencia), 1)
             self.assertEqual(evidencia[0]["sitemap_type"], "sitemapindex")
             self.assertIn("sitemap-products.xml", evidencia[0]["xml"])
+
+    def test_repair_cache_key_changes_when_sitemap_evidence_changes(self):
+        claves = []
+
+        def gemini_falso(**kwargs):
+            claves.append(kwargs.get("clave_cache"))
+            return (
+                json.dumps({
+                    "respuesta_directa": "Sin cambios.",
+                    "causa_raiz": "Descubrimiento incompleto.",
+                    "regla_preventiva_aprendida": "Parsear XML con namespace.",
+                    "reflexion_evolutiva": "La evidencia XML cambia el diagnóstico.",
+                    "requiere_aplicar_codigo": False,
+                    "soluciones": [],
+                }),
+                "modelo-prueba",
+            )
+
+        contexto = {
+            "tipo": "RESCATE_SCRAPER_EN_VIVO",
+            "dominio": "store.example.com.ar",
+            "codigo_scraper": "def main(): pass",
+            "evidencia_sitemap_real": [{"url": "https://store.example.com.ar/sitemap.xml", "xml": "<sitemapindex/>"}],
+        }
+        with (
+            patch("supervisor.reparador.consultar_gemini_con_pool", side_effect=gemini_falso),
+            patch("supervisor.reparador.construir_contexto_memoria_compacto", return_value=""),
+        ):
+            consultar_gemini_reparacion(contexto)
+            contexto["evidencia_sitemap_real"] = [{
+                "url": "https://store.example.com.ar/sitemap.xml",
+                "xml": "<sitemapindex><sitemap><loc>https://store.example.com.ar/sitemap-products.xml</loc></sitemap></sitemapindex>",
+            }]
+            consultar_gemini_reparacion(contexto)
+        self.assertEqual(len(claves), 2)
+        self.assertNotEqual(claves[0], claves[1])
 
     def test_sitemap_repair_smoke_test_runs_helper_offline_and_checks_host(self):
         with tempfile.TemporaryDirectory() as tmp:
