@@ -478,7 +478,7 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
         "_muestras_html_offline": [
             {
                 "url": str(muestra.get("url") or ""),
-                "ean_esperado": re.sub(r"\\D", "", str(muestra.get("ean") or "")),
+                "ean_esperado": re.sub(r"\D", "", str(muestra.get("ean") or "")),
                 "html": html_muestras[str(muestra.get("url") or "")],
             }
             for muestra in muestras[:6]
