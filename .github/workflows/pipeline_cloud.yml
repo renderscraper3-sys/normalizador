@@ -111,6 +111,7 @@ jobs:
           path: |
             scrapers_generados/log_*.txt
             scrapers_generados/test_*.log
+            scrapers_generados/scraper_*.py
             scrapers_generados/diagnostico_scrapers_*.json
             scrapers_generados/metricas_corrida_*.json
             scrapers_generados/telemetria_scrapers/**/*.json
