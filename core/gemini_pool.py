@@ -269,6 +269,7 @@ def _registrar_uso(
         motivo=motivo, prompt_chars=len(prompt),
         prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
         response_chars=len(texto),
+        response_text=texto,
     )
 
 
