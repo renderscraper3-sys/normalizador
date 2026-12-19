@@ -6,3 +6,4 @@ pydantic>=2.0.0
 python-dotenv>=1.0.0
 scrapling==0.5.4
 extruct==0.18.0
+pyflakes==3.4.0
