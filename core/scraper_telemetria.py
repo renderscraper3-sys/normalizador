@@ -108,6 +108,8 @@ def cargar_evidencias_html(
     for item in reversed(snapshots):
         if not isinstance(item, dict):
             continue
+        if item.get("snapshot_kind") == "sitemap":
+            continue
         if solo_candidatas_producto and not item.get("product_candidate"):
             continue
         nombre = str(item.get("file") or "")
