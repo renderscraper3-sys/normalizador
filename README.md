@@ -282,7 +282,7 @@ La continuidad se determina con `pipeline_continuation.json`. El manifiesto solo
 
 | Workflow | Activación | Uso |
 |---|---|---|
-| `pipeline_cloud.yml` | Manual (`workflow_dispatch`) y continuación autorizada por manifiesto | Scraping, generación, supervisión y sincronización. |
+| `pipeline_cloud.yml` | Manual (`workflow_dispatch`); continuación automática opt-in (`auto_continue=true`) | Scraping, generación, supervisión y sincronización. |
 | `tests.yml` | Push a main y pull request | Compilación y suite unitaria; no llama a Gemini. |
 | `auditoria_semantica.yml` | Manual | Auditar un lote controlado de productos con Gemini. |
 | `auditoria_mercados.yml` | Manual | Auditoría de clasificación/mercados. |
