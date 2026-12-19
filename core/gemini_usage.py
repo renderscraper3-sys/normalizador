@@ -181,7 +181,7 @@ def _registrar_resultado(
     elapsed_ms: int = 0, motivo: str = "no_especificado",
     retry_after_seconds: int = 0, error: str = "",
     prompt_chars: int = 0, prompt_sha256: str = "",
-    response_chars: int = 0, quota_type: str = "",
+    response_chars: int = 0, quota_type: str = "", response_text: str = "",
 ) -> None:
     day, now = _dia_y_ahora()
     key_id = huella_api_key(api_key)
@@ -191,6 +191,7 @@ def _registrar_resultado(
         elapsed_ms=max(0, int(elapsed_ms)), retry_after_seconds=max(0, int(retry_after_seconds)),
         quota_type=quota_type, prompt_chars=int(prompt_chars), prompt_sha256=prompt_sha256,
         response_chars=int(response_chars), error=str(error or "")[:1200],
+        response_text=str(response_text or ""),
     )
 
     def mutate(data):
@@ -222,13 +223,13 @@ def registrar_exito(
     project: str, modelo: str, tokens_in: int, tokens_out: int,
     nombre_variable: str = "", api_key: str = "", elapsed_ms: int = 0,
     motivo: str = "no_especificado", prompt_chars: int = 0,
-    prompt_sha256: str = "", response_chars: int = 0,
+    prompt_sha256: str = "", response_chars: int = 0, response_text: str = "",
 ) -> None:
     _registrar_resultado(
         project, modelo, nombre_variable, api_key, "success",
         tokens_in, tokens_out, elapsed_ms, motivo,
         prompt_chars=prompt_chars, prompt_sha256=prompt_sha256,
-        response_chars=response_chars,
+        response_chars=response_chars, response_text=response_text,
     )
 
 
