@@ -72,7 +72,7 @@ class SqliteSyncContentionTests(unittest.TestCase):
                 patch.object(supabase_sync, "sincronizar_db_sqlite_a_supabase") as sync_db,
                 patch.object(supabase_sync, "exportar_observaciones_mercado_pendientes"),
             ):
-                supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True, max_lotes_por_sync=20)
+                supabase_sync.sincronizar_todas_las_dbs(permitir_rotacion=True, max_lotes_por_sync=80)
 
             # The live scraper owns its SQLite file. Only the completed DB is synced.
             self.assertEqual(sync_db.call_count, 1)
@@ -82,7 +82,7 @@ class SqliteSyncContentionTests(unittest.TestCase):
             }
             self.assertNotIn(f"datos_{active_slug}.db", llamadas)
             self.assertTrue(llamadas[f"datos_{completed_slug}.db"]["permitir_rotacion"])
-            self.assertEqual(llamadas[f"datos_{completed_slug}.db"]["max_lotes_por_sync"], 20)
+            self.assertEqual(llamadas[f"datos_{completed_slug}.db"]["max_lotes_por_sync"], 80)
 
 
     def test_sync_fails_closed_when_active_process_state_cannot_be_read(self):
