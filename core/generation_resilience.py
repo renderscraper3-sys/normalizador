@@ -63,11 +63,65 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
     resultado = f"{texto}\nLOGS:\n{str(logs or '')[-900:]}"
     if "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS" in texto:
         resultado += (
-            "\\n\\nCORRECCIÓN OBLIGATORIA DEL LÍMITE DE PRODUCTOS:\\n"
+            "\n\nCORRECCIÓN OBLIGATORIA DEL LÍMITE DE PRODUCTOS:\n"
             "Implementá contar_productos_unicos(conn) con SELECT COUNT(DISTINCT ean) FROM productos. "
             "Usá esa función en la condición efectiva que corta el crawler al alcanzar --max-productos. "
             "No uses guardadas, intentos INSERT, filas procesadas ni actualizaciones como contador de EAN únicos. "
             "Conservá el resto del scraper y sus funciones de descubrimiento que ya funcionan."
+        )
+    if "UNDEFINED_NAME" in texto or "STATIC_ANALYSIS_UNAVAILABLE" in texto or "SyntaxError" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE PYTHON ESTÁTICA:\n"
+            "Resuelve el nombre no definido o el error de sintaxis identificado por el validador. "
+            "No cambies selectores, extracción, paginación, persistencia ni arquitectura si no están relacionados. "
+            "Vuelve a comprobar que el archivo completo compila y que todos los nombres referenciados existen."
+        )
+    if "NO_PAGINATION_SIGNAL" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE PAGINACIÓN:\n"
+            "La validación no encontró señales ejecutables de paginación o sitemap. "
+            "Implementa una ruta real y verificable basada en la evidencia de la tienda: parámetros page/offset/cursor, "
+            "rel=next o sitemap. No agregues una variable o literal decorativo para satisfacer el control. "
+            "Mantén límites de host, deduplicación y topes anti-bucle; conserva las fichas de muestra prioritarias."
+        )
+    if "EAN_REFERENCE_MISMATCH" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE EAN DE REFERENCIA:\n"
+            "La ficha de muestra tiene un EAN esperado que no aparece entre los resultados del extractor. "
+            "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin8/gtin12/gtin13/gtin14, "
+            "barcode o el nodo explícito cercano al EAN. No tomes códigos de productos vecinos, grillas, SKU "
+            "ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
+        )
+    if "PRODUCT_QUALITY_REJECTED" in texto or "SEMANTIC_EVIDENCE_REJECTED" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE CALIDAD DE CAMPOS:\n"
+            "El validador rechazó uno o más campos del producto. Corrige únicamente el mapeo que contradice "
+            "la evidencia de la ficha. La marca debe ser explícita del producto y las categorías deben tener "
+            "respaldo en Product.category o breadcrumbs específicos. No uses nombre del comercio, menú global, "
+            "campañas ni categorías hermanas. Si un campo no está demostrado, devuelve None y no insertes esa fila; "
+            "no relajes GS1 ni los controles semánticos."
+        )
+    if "GEMINI_QA_RECHAZÓ_MUESTRA" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE AUDITORÍA SEMÁNTICA:\n"
+            "La auditoría rechazó o dejó en revisión campos de productos concretos. Lee cada índice y el motivo "
+            "individual de marca/cat1/cat2. Corrige solo el selector o transformación respaldado por la ficha. "
+            "No cambies valores para complacer al auditor ni inventes datos; los productos sin evidencia suficiente "
+            "deben seguir excluidos."
+        )
+    if "GEMINI_QA_RESPUESTA_INCOMPLETA" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE RESPUESTA DE AUDITORÍA:\n"
+            "La respuesta estructurada debe incluir exactamente una decisión por cada índice solicitado, "
+            "sin duplicados ni omisiones, con estados válidos. No alteres los productos ni los campos extraídos "
+            "para corregir un problema de formato de la respuesta."
+        )
+    if "EXTRACTOR_NO_MATCH" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE EXTRACTOR SIN COINCIDENCIA:\n"
+            "La muestra HTML no produjo un producto. Examina el título, H1, EAN esperado, JSON-LD y metadatos "
+            "incluidos en el diagnóstico. Si el EAN esperado está en el HTML, corrige el mapeo de esa ficha; "
+            "si no está, no fuerces un resultado y prioriza otra URL de muestra conocida. No inventes selectores."
         )
     if "NO_PRIORITY_QUEUE" in texto:
         resultado += (

@@ -172,5 +172,66 @@ page = 1
         self.assertIn("NO_PRIORITY_QUEUE", reason)
 
 
+    def test_feedback_targets_static_python_errors_without_rewriting_scraper_architecture(self):
+        feedback = construir_feedback_generacion(
+            "UNDEFINED_NAME: undefined name 'visitados_sitemaps'"
+        )
+        self.assertIn("CORRECCIÓN DE PYTHON ESTÁTICA", feedback)
+        self.assertIn("No cambies selectores, extracción, paginación", feedback)
+
+    def test_feedback_targets_missing_real_pagination_evidence(self):
+        feedback = construir_feedback_generacion(
+            "NO_PAGINATION_SIGNAL: no se detecta lógica de paginación/sitemap"
+        )
+        self.assertIn("Implementa una ruta real y verificable", feedback)
+        self.assertIn("No agregues una variable o literal decorativo", feedback)
+
+    def test_feedback_targets_reference_ean_mismatch_without_accepting_fake_codes(self):
+        feedback = construir_feedback_generacion(
+            "EAN_REFERENCE_MISMATCH: la ficha debía extraer 4006381333931"
+        )
+        self.assertIn("CORRECCIÓN DE EAN DE REFERENCIA", feedback)
+        self.assertIn("No tomes códigos de productos vecinos", feedback)
+        self.assertIn("EAN GS1 real", feedback)
+
+    def test_feedback_preserves_semantic_quality_bar(self):
+        for error in (
+            "PRODUCT_QUALITY_REJECTED: marca no respaldada",
+            "SEMANTIC_EVIDENCE_REJECTED: cat2 sin evidencia",
+        ):
+            with self.subTest(error=error):
+                feedback = construir_feedback_generacion(error)
+                self.assertIn("CORRECCIÓN DE CALIDAD DE CAMPOS", feedback)
+                self.assertIn("no relajes GS1 ni los controles semánticos", feedback)
+
+    def test_feedback_targets_gemini_semantic_audit_rejection(self):
+        feedback = construir_feedback_generacion(
+            "GEMINI_QA_RECHAZÓ_MUESTRA: #2 marca REVISION"
+        )
+        self.assertIn("CORRECCIÓN DE AUDITORÍA SEMÁNTICA", feedback)
+        self.assertIn("los productos sin evidencia suficiente deben seguir excluidos", feedback)
+
+    def test_feedback_targets_incomplete_audit_response_without_changing_products(self):
+        feedback = construir_feedback_generacion(
+            "GEMINI_QA_RESPUESTA_INCOMPLETA: faltan decisiones"
+        )
+        self.assertIn("exactamente una decisión por cada índice", feedback)
+        self.assertIn("No alteres los productos", feedback)
+
+    def test_feedback_targets_extractor_no_match_using_sample_evidence(self):
+        feedback = construir_feedback_generacion(
+            "EXTRACTOR_NO_MATCH: ean_esperado_en_html=SI"
+        )
+        self.assertIn("CORRECCIÓN DE EXTRACTOR SIN COINCIDENCIA", feedback)
+        self.assertIn("No inventes selectores", feedback)
+
+    def test_max_products_feedback_uses_real_newlines(self):
+        feedback = construir_feedback_generacion(
+            "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS"
+        )
+        self.assertIn("\n\n", feedback)
+        self.assertNotIn("\\n", feedback)
+
+
 if __name__ == "__main__":
     unittest.main()

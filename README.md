@@ -111,6 +111,8 @@ La validación aprovecha los snapshots HTML que el propio runner ya capturó dur
 
 El diagnóstico distingue hipótesis de acceso HTTP/rutas inválidas, descubrimiento/renderizado y mapeo del extractor. Son hipótesis basadas en evidencia, no aprobaciones automáticas: Gemini debe conservar las partes del crawler que funcionan, corregir el componente indicado y volver a pasar la validación completa. Si no hay evidencia suficiente, el sistema lo declara y no autoriza a inventar selectores, marcas, categorías o EAN.
 
+El feedback de reparación también clasifica fallos deterministas para que Gemini reciba una corrección acotada: nombres/sintaxis Python, paginación ausente, EAN de referencia no extraído, campos rechazados por calidad semántica, auditoría estructurada incompleta y extractor sin coincidencia. Cada instrucción indica qué componente revisar y qué capacidades preservar. Un rechazo de calidad nunca se resuelve relajando GS1, inventando marca/categoría o forzando productos sin evidencia. Estas reglas no agregan llamadas ni reintentos: se incorporan al prompt de los dos intentos ya existentes.
+
 Este mecanismo reutiliza archivos de la misma prueba, no agrega proveedores, dependencias, requests de red ni consumo de cuota de Gemini. La aprobación sigue exigiendo 10 productos válidos y los controles semánticos existentes.
 
 - `generador/triaje.py`: prioriza tiendas elegibles y mantiene historial de fallos.
