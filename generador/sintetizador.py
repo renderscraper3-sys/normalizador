@@ -229,6 +229,7 @@ REGLAS OBLIGATORIAS:
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
    - Los contadores de progreso deben distinguir intentos, inserciones nuevas, actualizaciones y repetidos. Un INSERT OR REPLACE no demuestra una fila nueva.
    - El límite `--max-productos` se mide SIEMPRE por cantidad de EAN únicos confirmados en SQLite (`SELECT COUNT(DISTINCT ean) FROM productos`), nunca por cantidad de intentos, filas procesadas ni variable `guardadas` incrementada a ciegas. Comprobar el total confirmado después de cada commit y detenerse solo al alcanzar el límite de EAN únicos válidos.
+   - Implementar obligatoriamente `def contar_productos_unicos(conn):` que ejecute exactamente `SELECT COUNT(DISTINCT ean) FROM productos` y devuelva el entero. Usar esa función en la condición real de corte del crawler cuando `--max-productos > 0`; no alcanza con definirla sin utilizarla.
    - Preferir INSERT ... ON CONFLICT DO UPDATE (o INSERT OR IGNORE cuando corresponda) y usar cursor.rowcount/consulta posterior para diferenciar alta, actualización y repetido. No incrementar el contador de productos únicos por un UPDATE o un duplicado.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
    - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
