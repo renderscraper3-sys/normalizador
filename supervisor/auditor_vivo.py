@@ -255,8 +255,21 @@ def _rescatar_scraper(
         solo_candidatas_producto=False,
     )
     solo_productos = [
-        e for e in evidencias_html if e.get("product_candidate")
+        e for e in evidencias_html
+        if e.get("product_candidate") and e.get("html")
     ]
+    # Sin HTML de ficha no existe evidencia para reparar el parser. Evita gastar
+    # Gemini en hipótesis de selectores cuando el fallo real puede ser descarga,
+    # sitemap, cola, bloqueo HTTP o descubrimiento de URLs.
+    if not solo_productos:
+        log_fn(
+            f"[REPARACION BLOQUEADA SIN EVIDENCIA] {dominio}: "
+            f"HTML capturado={len(evidencias_html)}; fichas candidatas=0. "
+            "No se modifica ni relanza el scraper. Revisar descarga/descubrimiento "
+            "de URLs y capturar una ficha real antes de reparar el parser."
+        )
+        return False
+
     error_key = registrar_error_recurrente(
         "GENERAL",
         dominio,
@@ -351,31 +364,28 @@ def _rescatar_scraper(
                 dominio,
                 evidencias_html,
             )
-            if smoke.get("evaluado") and not smoke.get("ok"):
+            if not smoke_test_aprobado(smoke):
                 with open(ruta_sc, "w", encoding="utf-8") as f:
                     f.write(codigo_anterior)
+                estado_smoke = "NO EVALUABLE" if not smoke.get("evaluado") else "FALLIDO"
                 rechazos.append(
-                    f"{solucion.titulo}: smoke-test fallido ({smoke.get('motivo', '')})"
+                    f"{solucion.titulo}: smoke-test {estado_smoke.lower()} "
+                    f"({smoke.get('motivo', '')})"
                 )
                 log_fn(
                     f"[GEMINI ROLLBACK] {dominio} | {solucion.titulo} | "
+                    f"smoke-test={estado_smoke} | "
                     f"productos válidos={smoke.get('productos_validos', 0)} | "
-                    f"{smoke.get('motivo', '')}"
+                    f"{smoke.get('motivo', '')}. Se restaura el scraper anterior; "
+                    "no se relanza ni se reabre el historial de URLs."
                 )
                 continue
 
-            if smoke.get("evaluado"):
-                log_fn(
-                    f"[GEMINI SMOKE TEST OK] {dominio}: "
-                    f"{smoke.get('productos_validos', 0)} productos válidos "
-                    f"en {smoke.get('muestras', 0)} HTML capturados."
-                )
-            else:
-                log_fn(
-                    f"[GEMINI SMOKE TEST NO EVALUABLE] {dominio}: "
-                    f"{smoke.get('motivo', 'no hay fichas HTML capturadas')}. "
-                    "Se verificará con la siguiente ejecución real."
-                )
+            log_fn(
+                f"[GEMINI SMOKE TEST OK] {dominio}: "
+                f"{smoke.get('productos_validos', 0)} productos válidos "
+                f"en {smoke.get('muestras', 0)} HTML capturados."
+            )
 
             cons, lanzado = relanzar_scraper_en_vivo(
                 dominio,
@@ -385,7 +395,7 @@ def _rescatar_scraper(
             resumen = (
                 f"🧬 Auto-fix ({modelo}) en {dominio}: {solucion.titulo} | "
                 f"{'reiniciado' if lanzado else 'encolado'}; "
-                f"smoke-test={'OK' if smoke.get('ok') else 'NO EVALUABLE'}; "
+                f"smoke-test=OK ({smoke.get('productos_validos', 0)} productos válidos); "
                 f"se conservaron {cons} registros previos y se reabrió el historial de URLs."
             )
             log_fn(resumen)
