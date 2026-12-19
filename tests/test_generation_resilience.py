@@ -159,6 +159,8 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertEqual(resultado["muestras"], 2)
         self.assertEqual(resultado["con_producto_valido"], 2)
         self.assertEqual(resultado["ean_coincidente"], 2)
+        self.assertEqual(resultado["muestras_con_ean_referencia"], 2)
+        self.assertEqual(resultado["ean_coincidente_pct"], 100.0)
         self.assertEqual(resultado["cobertura_pct"], 100.0)
         self.assertEqual(validar.call_count, 2)
 
@@ -176,6 +178,8 @@ class GenerationResilienceTests(unittest.TestCase):
             )
         self.assertEqual(resultado["con_producto_valido"], 1)
         self.assertEqual(resultado["ean_coincidente"], 0)
+        self.assertEqual(resultado["muestras_con_ean_referencia"], 1)
+        self.assertEqual(resultado["ean_coincidente_pct"], 0.0)
         self.assertIn("EAN de referencia no extraído", resultado["resultados"][0]["error"])
 
     def test_compact_radiography_never_includes_cached_raw_html(self):
