@@ -376,9 +376,8 @@ def consultar_gemini_con_pool(
     intentos_red = 0
     cooldowns_vistos: List[float] = []
     error_solicitud_fatal = False
-    # Se prueba primero el modelo preferido en todas las cuentas. Así se evita
-    # agotar dos modelos de una misma cuenta antes de dar oportunidad a las demás.
-    # Por defecto: todas las claves en el modelo primario + un fallback de modelo.
+    # Se prueba primero el modelo preferido; las claves se recorren en orden
+    # rotativo persistido. El presupuesto por consulta no crece al agregar keys.
     total_combinaciones = len(keys) * len(modelos)
     # Presupuesto estable: agregar claves aumenta disponibilidad y reparto,
     # pero no multiplica automáticamente las llamadas de una generación.
