@@ -224,9 +224,9 @@ def _registrar_resultado(
         else:
             for target in (entry, key):
                 target["errors_other"] = int(target.get("errors_other", 0)) + 1
-                if status in {"http_400", "http_503"}:
+                if status == "http_400" or status.startswith("http_5"):
                     target["quota_counted_estimate"] = int(target.get("quota_counted_estimate", 0)) + 1
-                elif status in {"timeout", "error"}:
+                elif status in {"timeout", "error", "http_408", "transient_server_error"}:
                     target["quota_count_unknown"] = int(target.get("quota_count_unknown", 0)) + 1
         data["updated_at"] = now.isoformat()
 
