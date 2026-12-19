@@ -280,6 +280,7 @@ def _es_fallo_http_transitorio_generacion(detalle: object) -> bool:
         r"HTTPERROR\s*:\s*(?:429|502|503|504)\b",
         r"HTTP\s*[:=]?\s*(?:429|502|503|504)\b",
         r"STATUS(?:_CODE)?\s*[:=]\s*(?:429|502|503|504)\b",
+        r'"HTTP"\s*:\s*(?:429|502|503|504)\b',
         r"\b(?:429 CLIENT ERROR|502 SERVER ERROR|503 SERVER ERROR|504 SERVER ERROR)\b",
     )
     return any(re.search(patron, texto) for patron in patrones)
