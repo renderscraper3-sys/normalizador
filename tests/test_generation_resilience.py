@@ -80,6 +80,21 @@ class GenerationResilienceTests(unittest.TestCase):
         feedback = construir_feedback_generacion("PRODUCT_QUALITY_REJECTED: CAT2_ES_NOMBRE_DE_PRODUCTO")
         self.assertIn("El último elemento del BreadcrumbList", feedback)
 
+    def test_ean_repair_feedback_handles_multi_value_gtin_without_sku_fallback(self):
+        feedback = construir_feedback_generacion(
+            "EAN_NOT_FOUND: PRODUCT_QUALITY_REJECTED; EAN de referencia presente en JSON-LD"
+        )
+        self.assertIn("separados por coma", feedback)
+        self.assertIn("valida cada candidato individualmente", feedback)
+        self.assertIn("No valides el texto combinado", feedback)
+        self.assertIn("No uses SKU como EAN/fallback", feedback)
+
+        extractor_feedback = construir_feedback_generacion(
+            "EXTRACTOR_NO_MATCH: el EAN esperado aparece en HTML"
+        )
+        self.assertIn("GTIN JSON-LD con varios", extractor_feedback)
+        self.assertIn("Nunca uses SKU como EAN/fallback", extractor_feedback)
+
     def test_http_rate_limit_is_deferred_without_consuming_generation_attempts(self):
         from core.memoria_evolutiva import registrar_fallo_generacion
         progreso = {"generacion_fallida": {}, "scrapers_cuarentena": {}, "cola_ejecucion": []}
