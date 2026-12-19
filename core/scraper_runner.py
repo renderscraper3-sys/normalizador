@@ -63,7 +63,10 @@ try:
     _MAX_COLA_URLS = min(20000, max(1, int(os.environ.get("SCRAPER_MAX_PENDING_URLS", "20000"))))
 except (TypeError, ValueError):
     _MAX_COLA_URLS = 20000
-_MAX_URLS_UNICAS_COLA = min(20000, max(3000, _MAX_COLA_URLS))
+# La cola pendiente sigue acotada (p. ej. 3.000 en smoke-test), pero el
+# presupuesto de URLs vistas es independiente para que miles de categorías
+# no consuman todos los cupos antes de descubrir fichas de producto.
+_MAX_URLS_UNICAS_COLA = 20000
 try:
     _MAX_EVENTOS = max(100, min(20000, int(os.environ.get("SCRAPER_MAX_TELEMETRY_EVENTS", "5000"))))
 except (TypeError, ValueError):
@@ -122,6 +125,7 @@ def _extraer_url_cola(item: Any) -> str:
 
 
 def _clasificar_url_cola(url: str) -> str:
+    """Clasifica rutas frecuentes de fichas sin confundirlas con rutas /p ambiguas."""
     try:
         partes = urlsplit(url)
         path = partes.path.lower()
@@ -130,10 +134,36 @@ def _clasificar_url_cola(url: str) -> str:
         return "url_invalida"
     if re.search(r"/(?:producto|productos|product|products|articulo|articulos|item|items)(?:/|$)", path):
         return "producto_probable"
+    # Varias tiendas usan /p/<slug>/<uuid> o /p/<slug>/<id>, no /producto/.
+    if re.search(r"/p/[^/]+/(?:[0-9a-f-]{8,}|\d{3,})(?:/|$)", path):
+        return "producto_probable"
     if re.search(r"/p/(?:\d+|[^/]+[-_](?:\d{3,}|[0-9a-f]{8,}))(?:/|$)", path):
         return "producto_probable"
     if re.search(r"/p/[^/]+(?:/|$)", path):
         return "ruta_p_ambigua"
+    segmentos = [segmento for segmento in path.strip("/").split("/") if segmento]
+    # WooCommerce y tiendas propias suelen publicar fichas bajo /tienda/<slug>.
+    if (
+        len(segmentos) == 2
+        and segmentos[0] in {"tienda", "shop"}
+        and len(segmentos[1]) >= 18
+        and segmentos[1].count("-") >= 2
+    ):
+        return "producto_probable"
+    # Algunos catálogos usan el slug de la ficha directamente en la raíz.
+    # Es una prioridad de navegación, no una señal suficiente para guardar productos.
+    reservadas = {
+        "about", "contacto", "contact", "blog", "carrito", "cart", "checkout",
+        "mi-cuenta", "my-account", "login", "register", "politica-de-privacidad",
+        "terminos-y-condiciones", "preguntas-frecuentes",
+    }
+    if (
+        len(segmentos) == 1
+        and segmentos[0] not in reservadas
+        and len(segmentos[0]) >= 24
+        and (segmentos[0].count("-") >= 3 or segmentos[0].count("_") >= 2)
+    ):
+        return "producto_probable"
     if re.search(r"(?:page|pagina|paged|offset|p)=", query):
         return "paginacion"
     if re.search(r"(?:filter|filtro|brand|marca|sort|orden|facet|atributo)=", query):
@@ -579,9 +609,59 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
                 return "url:" + url
         return repr(item)
 
+    def _encolar_al_frente(self, item, motivo):
+        """Inserta una ficha prioritaria y, si hace falta, desplaza URLs de menor prioridad."""
+        if self._cantidad_urls() >= self._limite_scraper:
+            expulsado = None
+            if self and self._es_host_permitido(self[-1]):
+                expulsado = super().pop()
+            else:
+                items = list(self)
+                indice = next(
+                    (i for i in range(len(items) - 1, -1, -1) if self._es_host_permitido(items[i])),
+                    None,
+                )
+                if indice is not None:
+                    expulsado = items.pop(indice)
+                    super().clear()
+                    super().extend(items)
+            if expulsado is None:
+                self._descartadas += 1
+                _registrar_evento_cola(
+                    "rejected", item, "cola_llena_sin_victima",
+                    queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper,
+                )
+                return
+            self._urls_pendientes = max(0, self._urls_pendientes - 1)
+            self._descartadas += 1
+            _registrar_evento_cola(
+                "evicted", expulsado, "desplazada_por_prioridad",
+                queue_id=id(self), pending=self._cantidad_urls(),
+                replacement=_url_cola_para_log(_extraer_url_cola(item)),
+                prioridad_nueva=motivo,
+            )
+        self._claves_vistas.add(self._clave(item))
+        super().appendleft(item)
+        self._urls_pendientes += 1
+        self._aceptadas += 1
+        if motivo == "producto_probable":
+            # Mantener action=enqueued para compatibilidad; el motivo identifica
+            # que el runner aplicó prioridad aunque el scraper llamara append().
+            _registrar_evento_cola(
+                "enqueued", item, "producto_prioritario",
+                queue_id=id(self), pending=self._cantidad_urls(),
+                limit=self._limite_scraper, priority="product",
+            )
+        else:
+            _registrar_evento_cola(
+                "enqueued_priority", item, "appendleft",
+                queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper,
+            )
+
     def append(self, item):
         self._items_observados += 1
-        if not _extraer_url_cola(item):
+        url = _extraer_url_cola(item)
+        if not url:
             self._elementos_no_url_observados += 1
             super().append(item)
             return
@@ -589,6 +669,11 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             return
         if not self._modo_urls:
             super().append(item)
+            return
+        if _clasificar_url_cola(url) == "producto_probable":
+            # No depender de que Gemini recuerde usar appendleft para fichas:
+            # el ejecutor promueve automáticamente las rutas de producto.
+            self._encolar_al_frente(item, "producto_probable")
             return
         if self._cantidad_urls() >= self._limite_scraper:
             self._descartadas += 1
@@ -611,29 +696,7 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         if not self._modo_urls:
             super().appendleft(item)
             return
-        if self._cantidad_urls() >= self._limite_scraper:
-            # En colas URL homogéneas, el último elemento suele ser la URL más
-            # antigua: expulsarla directamente evita reconstruir miles de items
-            # en cada inserción prioritaria. Mantener fallback para deques mixtas.
-            expulsado = None
-            if self and self._es_host_permitido(self[-1]):
-                expulsado = super().pop()
-            else:
-                items = list(self)
-                indice = next((i for i in range(len(items) - 1, -1, -1) if self._es_host_permitido(items[i])), None)
-                if indice is not None:
-                    expulsado = items.pop(indice)
-                    super().clear()
-                    super().extend(items)
-            if expulsado is not None:
-                self._urls_pendientes = max(0, self._urls_pendientes - 1)
-                self._descartadas += 1
-                _registrar_evento_cola("evicted", expulsado, "desplazada_por_appendleft", queue_id=id(self), pending=self._cantidad_urls(), replacement=_url_cola_para_log(_extraer_url_cola(item)))
-        self._claves_vistas.add(self._clave(item))
-        super().appendleft(item)
-        self._urls_pendientes += 1
-        self._aceptadas += 1
-        _registrar_evento_cola("enqueued_priority", item, "appendleft", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
+        self._encolar_al_frente(item, "appendleft")
 
     def popleft(self):
         item = super().popleft()

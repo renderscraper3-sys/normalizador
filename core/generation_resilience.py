@@ -89,13 +89,34 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "rel=next o sitemap. No agregues una variable o literal decorativo para satisfacer el control. "
             "Mantén límites de host, deduplicación y topes anti-bucle; conserva las fichas de muestra prioritarias."
         )
-    if "EAN_REFERENCE_MISMATCH" in texto:
+    if "EAN_REFERENCE_MISMATCH" in texto or "EAN_NOT_FOUND" in texto:
         resultado += (
             "\n\nCORRECCIÓN DE EAN DE REFERENCIA:\n"
             "La ficha de muestra tiene un EAN esperado que no aparece entre los resultados del extractor. "
-            "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin8/gtin12/gtin13/gtin14, "
-            "barcode o el nodo explícito cercano al EAN. No tomes códigos de productos vecinos, grillas, SKU "
-            "ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
+            "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin/gtin8/gtin12/gtin13/gtin14, "
+            "barcode o el nodo explícito cercano al EAN. Si un campo GTIN contiene una lista o varios códigos "
+            "separados por coma, punto y coma o espacios, separa y valida cada candidato individualmente; "
+            "devuelve un registro por EAN real/variante. No valides el texto combinado. No uses SKU como EAN/fallback. "
+            "No tomes códigos de productos vecinos, grillas ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
+        )
+    if any(marca in texto for marca in (
+        "MISSING_BRAND", "MARCA_VACIA_O_GENERICA", "MARCA_SIN_EVIDENCIA_EXPLICITA_EN_FICHA"
+    )):
+        resultado += (
+            "\n\nCORRECCIÓN DE MARCA EXPLÍCITA:\n"
+            "Revisa todas las señales específicas del producto: Product.brand/manufacturer (string u objeto name), "
+            "microdata itemprop brand/manufacturer, meta product:brand/brand, atributos data-* de marca y filas "
+            "de especificaciones rotuladas Marca/Brand/Fabricante/Manufacturer. Combina esas fuentes por EAN "
+            "antes de deduplicar. No infieras marca desde el título, nombre del comercio, categoría o SKU; "
+            "si no existe evidencia explícita, devuelve None y excluye la fila."
+        )
+    if "EAN_SOURCE_USES_SKU" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE FUENTE EAN:\n"
+            "El análisis estático detectó que el scraper usa SKU o un identificador interno como EAN. "
+            "Elimina ese fallback. Extrae únicamente gtin/gtin8/gtin12/gtin13/gtin14 o barcode explícito "
+            "de la ficha; divide valores GTIN múltiples y valida cada candidato GS1 por separado. "
+            "Si no existe un GTIN/barcode real, devuelve None. No intentes convertir ni validar el SKU."
         )
     if "CAT1_ES_NOMBRE_DE_PRODUCTO" in texto or "CAT2_ES_NOMBRE_DE_PRODUCTO" in texto:
         resultado += (
@@ -110,8 +131,12 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "\n\nCORRECCIÓN DE CALIDAD DE CAMPOS:\n"
             "El validador rechazó uno o más campos del producto. Corrige únicamente el mapeo que contradice "
             "la evidencia de la ficha. La marca debe ser explícita del producto y las categorías deben tener "
-            "respaldo en Product.category o breadcrumbs específicos. No uses nombre del comercio, menú global, "
-            "campañas ni categorías hermanas. Si un campo no está demostrado, devuelve None y no insertes esa fila; "
+            "respaldo en Product.category o breadcrumbs específicos. Si la categoría contiene una ruta A > B > C, "
+            "separa niveles y conserva el par inmediato cat1=A, cat2=B; no copies la ruta completa en ambos campos "
+            "ni saltes niveles. Si el mismo EAN aparece en varias fuentes, combina la evidencia antes de deduplicar "
+            "y prioriza JSON-LD Product/BreadcrumbList sobre objetos JavaScript opacos: un fallback incompleto no "
+            "debe bloquear una jerarquía estructurada. No uses nombre del comercio, menú global, campañas ni "
+            "categorías hermanas. Si un campo no está demostrado, devuelve None y no insertes esa fila; "
             "no relajes GS1 ni los controles semánticos."
         )
     if "GEMINI_QA_RECHAZÓ_MUESTRA" in texto:
@@ -119,8 +144,11 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "\n\nCORRECCIÓN DE AUDITORÍA SEMÁNTICA:\n"
             "La auditoría rechazó o dejó en revisión campos de productos concretos. Lee cada índice y el motivo "
             "individual de marca/cat1/cat2. Corrige solo el selector o transformación respaldado por la ficha. "
-            "No cambies valores para complacer al auditor ni inventes datos; los productos sin evidencia suficiente "
-            "deben seguir excluidos."
+            "Si una categoría viene como ruta jerárquica, separa sus niveles inmediatos; no repitas la ruta completa "
+            "en cat1/cat2. Si el mismo EAN aparece en varias fuentes, combina los campos y prioriza Product.category/"
+            "BreadcrumbList estructurados antes de deduplicar, sin permitir que un fallback JS incompleto bloquee "
+            "la evidencia fuerte. No cambies valores para complacer al auditor ni inventes datos; los productos "
+            "sin evidencia suficiente deben seguir excluidos."
         )
     if "GEMINI_QA_RESPUESTA_INCOMPLETA" in texto:
         resultado += (
@@ -133,8 +161,10 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
         resultado += (
             "\n\nCORRECCIÓN DE EXTRACTOR SIN COINCIDENCIA:\n"
             "La muestra HTML no produjo un producto. Examina el título, H1, EAN esperado, JSON-LD y metadatos "
-            "incluidos en el diagnóstico. Si el EAN esperado está en el HTML, corrige el mapeo de esa ficha; "
-            "si no está, no fuerces un resultado y prioriza otra URL de muestra conocida. No inventes selectores."
+            "incluidos en el diagnóstico. Si el EAN esperado está en el HTML o dentro de un GTIN JSON-LD con varios "
+            "códigos separados por coma/lista, corrige el mapeo: divide y valida cada GTIN individualmente. "
+            "Nunca uses SKU como EAN/fallback. Si el EAN no está, no fuerces un resultado y prioriza otra URL de muestra conocida. "
+            "No inventes selectores."
         )
     if "NO_PRIORITY_QUEUE" in texto:
         resultado += (

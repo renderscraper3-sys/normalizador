@@ -220,11 +220,13 @@ Eres un ingeniero senior de Web Scraping en Python. Genera un scraper completo, 
 REGLAS OBLIGATORIAS:
 1. Librerías permitidas: `requests`, `bs4` (BeautifulSoup), `sqlite3`, `re`, `json`, `time`, `datetime` (`datetime.now(timezone.utc).isoformat()`), `urllib.parse`, `argparse`, `collections`, `xml.etree.ElementTree`, `gzip`.
 2. Implementar `def extraer_producto(url: str, html: str) -> list[dict] | dict | None:` devolviendo un dict o una LISTA de dicts (si la ficha tiene múltiples variantes/tonos/presentaciones con distintos EAN en JSON-LD `hasVariant`/`offers`, `__NEXT_DATA__` o estado JS). Cada variante debe tener:
-   - `ean`: string numérico REAL extraído del HTML/JSON-LD/meta de la tienda y válido por GS1 Módulo 10 (8, 12, 13 o 14 dígitos). Excluir balanza/internos (EAN-13 que empiece con 20..29, o EAN-8/12 que empiece con 2). Conservar ISBN (`978`/`979`). PROHIBIDO calcular o fabricar EANs sintéticos a partir de IDs/SKUs; si el producto no trae EAN real en la página, devolver `None`.
+   - `ean`: string numérico REAL extraído del HTML/JSON-LD/meta de la tienda y válido por GS1 Módulo 10 (8, 12, 13 o 14 dígitos). Excluir balanza/internos (EAN-13 que empiece con 20..29, o EAN-8/12 que empiece con 2). Conservar ISBN (`978`/`979`). Si `gtin`, `gtin8`, `gtin12`, `gtin13` o `gtin14` llega como lista o como texto con varios códigos separados por coma, punto y coma o espacios, separar los candidatos y validar cada código individualmente; nunca validar el texto combinado como si fuera un solo EAN. Si hay varios GTIN reales, devolver un registro por EAN/variante con los datos de producto respaldados. PROHIBIDO usar `sku` como EAN o como fallback, calcular o fabricar EANs sintéticos a partir de IDs/SKUs; si el producto no trae EAN real en la página, devolver `None`.
    - `nombre`: nombre limpio del producto (incluyendo variante/tono/gramaje si hay varias).
-   - `marca`: marca real (JSON-LD, meta, `.brand`, especificaciones). PROHIBIDO inventar `'Genérica'` o `'Sin Marca'`; si falta marca real, devolver `None`.
+   - `marca`: marca/fabricante real y explícito del producto. Buscar en `Product.brand`/`manufacturer` (string u objeto con `name`), microdata `itemprop=brand/manufacturer`, meta `product:brand`/`brand`, atributos de producto con marca explícita, selectores `.brand`/`[itemprop=brand]` y filas de especificaciones cuyo rótulo sea Marca/Brand/Fabricante/Manufacturer. Normalizar entidades HTML y espacios, pero no inferir la marca a partir del nombre del producto, del comercio, de una categoría ni de un SKU. PROHIBIDO inventar `'Genérica'` o `'Sin Marca'`; si se revisaron esas fuentes y no hay marca explícita, devolver `None` y excluir la fila.
    - `cat1`: categoría principal real. PROHIBIDO usar `'Inicio'`, `'Home'`, `'Tienda'`, `'Productos'`, `'Catálogo'`, `'Otros'`, `'General'`; si no hay categoría real, devolver `None`.
    - `cat2`: subcategoría real. Repetir `cat1` en `cat2` únicamente cuando la ficha o taxonomía de producto demuestre que la tienda tiene un solo nivel; si no hay evidencia, devolver None y no guardar la fila.
+   - Si `Product.category` o un breadcrumb trae una ruta jerárquica como `Nivel 1 > Nivel 2 > Nivel 3`, normalizar entidades HTML/escapes JSON, separar los niveles y conservar el par inmediato `cat1=Nivel 1`, `cat2=Nivel 2`; no copiar la ruta completa en ambos campos ni saltar niveles para usar la hoja como cat2.
+   - Si el mismo EAN aparece en JSON-LD, microdata, metadatos y JavaScript embebido, combinar la evidencia por EAN antes de deduplicar. No aceptar el primer registro y descartar después una fuente más sólida: priorizar `Product.name/category/brand/gtin` y BreadcrumbList estructurados sobre objetos JS opacos. Nunca dejar que un fallback con categoría incompleta sobrescriba o bloquee la jerarquía estructurada.
    - Opcionales: `precio` (float), `url` (str).
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
    - Los contadores de progreso deben distinguir intentos, inserciones nuevas, actualizaciones y repetidos. Un INSERT OR REPLACE no demuestra una fila nueva.
@@ -232,28 +234,31 @@ REGLAS OBLIGATORIAS:
    - Implementar obligatoriamente `def contar_productos_unicos(conn):` que ejecute exactamente `SELECT COUNT(DISTINCT ean) FROM productos` y devuelva el entero. Usar esa función en la condición real de corte del crawler cuando `--max-productos > 0`; no alcanza con definirla sin utilizarla.
    - Preferir INSERT ... ON CONFLICT DO UPDATE (o INSERT OR IGNORE cuando corresponda) y usar cursor.rowcount/consulta posterior para diferenciar alta, actualización y repetido. No incrementar el contador de productos únicos por un UPDATE o un duplicado.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
-   - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
+   - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`). Las fichas de producto descubiertas en sitemap o enlaces internos también deben entrar al frente (`appendleft`) para que una cola grande de categorías no las oculte. Agregar al final (`append`) categorías y paginación de navegación.
    - Patrón estructural obligatorio (adaptar los nombres a las variables reales y usar esta misma cola durante el rastreo):
      ```python
      cola_urls = deque()
      for url_muestra in urls_muestra:
          cola_urls.appendleft(url_muestra)
-     for url_descubierta in urls_descubiertas:
-         cola_urls.append(url_descubierta)
+     for url_producto in urls_producto_descubiertas:
+         cola_urls.appendleft(url_producto)
+     for url_navegacion in urls_categorias_y_paginacion:
+         cola_urls.append(url_navegacion)
      while cola_urls:
          url_actual = cola_urls.popleft()
      ```
-     No declarar una deque que solo contenga la URL de muestra: debe recibir descubrimientos reales de sitemap/categorías.
+     No declarar una deque que solo contenga URLs de muestra: debe recibir descubrimientos reales de sitemap/categorías. No colocar todas las URLs del sitemap en una cola FIFO sin distinguir fichas de navegación.
+   - Clasificar por estructura observada, no solo por literal `/producto/`: admitir rutas `/shop/product/...`, `/p/<slug>/<uuid-o-id>`, `/tienda/<slug-de-ficha>` y slugs de ficha en raíz cuando la evidencia del sitemap/radiografía los identifique como productos. No convertir una categoría en producto por el solo hecho de tener un slug.
    - Solo admitir URLs del mismo host. No recorrer filtros, búsquedas internas, login, carrito, cuenta, políticas, archivos, imágenes ni enlaces externos.
    - Limitar a 80 enlaces internos nuevos por página y evitar volver a encolar URLs ya visitadas o ya presentes en la cola.
    - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.
 4. SITEMAPS Y PAGINACIÓN:
-   - Implementar recorrido RECURSIVO de sitemapindex: parsear cada `<loc>`; si apunta a otro sitemap XML, agregarlo a una cola de sitemaps y procesarlo hasta agotar la cola, con set de visitados, mismo host normalizado (comparar hosts quitando `www.`), profundidad máxima 4 y máximo 40 archivos sitemap por dominio. En urlset, extraer URLs de producto y agregarlas a la cola principal. No filtrar únicamente URLs que contengan literalmente `/producto/` porque las tiendas usan rutas distintas.
+   - Implementar recorrido RECURSIVO de sitemapindex: parsear cada `<loc>`; si apunta a otro sitemap XML, agregarlo a una cola de sitemaps y procesarlo hasta agotar la cola, con set de visitados, mismo host normalizado (comparar hosts quitando `www.`), profundidad máxima 4 y máximo 40 archivos sitemap por dominio. En urlset, identificar fichas y agregarlas con prioridad al frente de la cola principal; agregar categorías y navegación al final. No filtrar únicamente URLs que contengan literalmente `/producto/` porque las tiendas usan rutas distintas.
    - Distinguir sitemapindex de urlset por sus elementos XML, no por el nombre del archivo. Resolver URLs relativas con `urljoin`, validar host antes de encolar y admitir sitemaps comprimidos `.xml.gz` con `gzip`.
    - Parsear XML con `xml.etree.ElementTree` usando el nombre local de cada tag (`tag.rsplit('}', 1)[-1]`) para soportar namespaces. Como fallback, usar una regex que admita prefijos XML opcionales en `loc`; nunca procesar sitemaps con `html.parser`.
    - Si todas las URLs de muestra ya figuran en `urls_visitadas` y la cola queda vacía, no finalizar sin trabajo: renovar el descubrimiento desde el sitemap raíz, recorrer sitemapindex anidados y sembrar URLs de producto nuevas. Registrar por separado sitemapindex sin hijos, urlset sin URLs y sitemap sin coincidencias del host.
    - `normalizar_url(u)` eliminando `#` y params basura (`utm_*`, `fbclid`, `gclid`, `orderby`, `order`, `dir`, `sort`, `limit`, `view`, `mode`, `filter*`, `filtro*`, `color`, `talle`, `size`, `min_price`, `max_price`), conservando solo estructurales (`p`, `page`, `pagina`, `offset`, `start`, `id`, `Pr`, `sku`, `categoria`).
-   - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Sembrar fichas/muestras al frente (`appendleft`) y agregar descubrimientos relevantes al final (`append`). Si la cola llega al límite, preservar primero las fichas de muestra y páginas de producto; descartar el resto de forma determinista.
+   - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Mantener muestras y fichas de producto delante de categorías/paginación; el ejecutor también prioriza automáticamente rutas de producto reconocibles aunque el scraper las agregue con `append`. Si la cola llega al límite, desplazar primero URLs de navegación de menor prioridad y conservar las fichas.
 5. VELOCIDAD AIMD:
    - Con `--max-productos > 0`: `delay = 0.20` y cortar al llegar a `max_productos`.
    - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
@@ -267,11 +272,11 @@ REGLAS OBLIGATORIAS:
 
 
 REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
-8. La cola debe implementar prioridad REAL: sembrar URLs de muestra con appendleft() y descubrimientos/paginación con append(). Deben ser llamadas ejecutables, no comentarios.
+8. La cola debe implementar prioridad REAL: sembrar URLs de muestra y fichas de producto descubiertas con appendleft(); agregar categorías y paginación con append(). Deben ser llamadas ejecutables, no comentarios. El ejecutor aplica además prioridad automática a rutas de ficha reconocibles, pero no dependas de ese fallback para clasificar rutas particulares del comercio.
 9. Justificar selectores con evidencias de radiografía. Priorizar Product/Offer/brand/gtin en JSON-LD, meta itemprop, data-* y nodos cercanos al EAN. No asumir estructuras por plataforma.
-10. Si el EAN de referencia aparece en el HTML de la ficha, extraer ese producto; no devolver un producto genérico de una grilla.
+10. Si el EAN de referencia aparece en el HTML de la ficha, extraer ese producto; no devolver un producto genérico de una grilla. En JSON-LD, los campos `gtin*` pueden contener varios códigos separados por coma o venir como arrays: dividirlos y validar cada EAN individualmente, devolviendo uno por variante cuando corresponda. Nunca sustituir un GTIN ausente por `sku`, aunque el SKU sea numérico o pase el checksum.
 11. Buscar marca en JSON-LD, meta/itemprop, nodo explícito o especificaciones. No inferirla del nombre sin evidencia.
-12. Obtener categorías de breadcrumbs/navegación del producto, no del menú global. Repetir cat1 en cat2 solo si hay evidencia de un único nivel.
+12. Obtener categorías de Product.category o breadcrumbs específicos de la ficha, no del menú global. Para una ruta `A > B > C`, usar los niveles inmediatos `cat1=A`, `cat2=B`; no copiar la ruta completa en ambos campos ni saltar B para usar C. Si la misma ficha/EAN aparece en varias fuentes, combinar campos antes de deduplicar y dar prioridad a JSON-LD Product/BreadcrumbList sobre objetos JS opacos.
 13. Respetar --db literalmente, crear las tablas necesarias y comprobar que el EAN esperado queda guardado.
 14. Reutilizar requests.Session(), timeouts, reintentos con backoff para 429/5xx y cierre ordenado. No paralelizar sin límite dentro de una tienda.
 15. Si la memoria registra una causa recurrente, explicar en ===ANALISIS=== qué decisión concreta la previene; no repetir una solución fallida sin hipótesis nueva.

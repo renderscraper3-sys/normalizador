@@ -451,6 +451,8 @@ class ScraperObservabilityTests(unittest.TestCase):
         self.assertIn("timeout=30.0", REGLAS_SCRAPER_PROMPT)
         self.assertIn("Cada PRAGMA debe ejecutarse en una llamada independiente", REGLAS_SCRAPER_PROMPT)
         self.assertIn("como máximo cada 10 productos", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("separar los candidatos y validar cada código individualmente", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("PROHIBIDO usar `sku` como EAN o como fallback", REGLAS_SCRAPER_PROMPT)
         self.assertIn("solo aumenta después de un commit exitoso", REGLAS_SCRAPER_PROMPT)
 
     def test_generated_multi_pragma_execute_is_split_into_safe_statements(self):
@@ -678,7 +680,7 @@ class ScraperObservabilityTests(unittest.TestCase):
                     queue.append("https://store.example.com.ar/producto/3")
                 rows = [json.loads(line) for line in scraper_runner._RUTA_EVENTOS_COLA.read_text(encoding="utf-8").splitlines()]
                 actions = [(row["action"], row["reason"]) for row in rows]
-                self.assertIn(("enqueued", "append"), actions)
+                self.assertIn(("enqueued", "producto_prioritario"), actions)
                 self.assertIn(("rejected", "duplicada"), actions)
                 self.assertIn(("blocked", "host_externo"), actions)
                 self.assertTrue(all(row["event"] == "QUEUE_URL" for row in rows))
@@ -711,8 +713,8 @@ class ScraperObservabilityTests(unittest.TestCase):
             list(queue),
             [
                 "https://store.example.com.ar/muestra-prioritaria",
-                "https://store.example.com.ar/producto/1",
-                "https://store.example.com.ar/producto/2",
+                "https://store.example.com.ar/producto/4",
+                "https://store.example.com.ar/producto/3",
             ],
         )
         resumen = queue.resumen_control()

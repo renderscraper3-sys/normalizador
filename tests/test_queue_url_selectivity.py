@@ -96,8 +96,8 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             self.assertEqual(queue._cantidad_urls(), 2)
             queue.popleft()
             self.assertEqual(queue._cantidad_urls(), 1)
@@ -113,7 +113,7 @@ class SelectiveUrlQueueTests(unittest.TestCase):
     def test_pending_counter_does_not_scan_the_deque(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/category/one")
             with patch.object(
                 queue,
                 "_es_host_permitido",
@@ -127,8 +127,8 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             with patch.object(
                 queue,
                 "_es_host_permitido",
@@ -139,7 +139,7 @@ class SelectiveUrlQueueTests(unittest.TestCase):
                 list(queue),
                 [
                     "https://store.example.com/product/three",
-                    "https://store.example.com/product/one",
+                    "https://store.example.com/category/one",
                 ],
             )
             self.assertEqual(queue._cantidad_urls(), 2)
@@ -151,15 +151,15 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             queue.append("auxiliary")
             queue.appendleft("https://store.example.com/product/three")
         self.assertEqual(
             list(queue),
             [
                 "https://store.example.com/product/three",
-                "https://store.example.com/product/one",
+                "https://store.example.com/category/one",
                 "auxiliary",
             ],
         )
@@ -178,6 +178,87 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             scraper_runner._clasificar_url_cola("https://store.example.com/product/item"),
             "producto_probable",
         )
+
+    def test_product_detail_routes_cover_uuid_p_and_store_slug_patterns(self):
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola(
+                "https://store.example.com/p/muneca-paloma-hadita/168a8efc-756e-4cf4-9287-78d24445b4f9"
+            ),
+            "producto_probable",
+        )
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola(
+                "https://store.example.com/tienda/jean-paul-gaultier-classique-edt-x100ml"
+            ),
+            "producto_probable",
+        )
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola(
+                "https://store.example.com/talonario-congreso-recibi-mediano"
+            ),
+            "producto_probable",
+        )
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola(
+                "https://store.example.com/dulce_de_leche_aireado_la_serenisima_x300_gr"
+            ),
+            "producto_probable",
+        )
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),
+            "ruta_p_ambigua",
+        )
+
+    def test_append_automatically_promotes_product_urls_ahead_of_navigation(self):
+        with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/categoria/libreria")
+            queue.append("https://store.example.com/shop/product/auriculares-x")
+        self.assertEqual(
+            list(queue),
+            [
+                "https://store.example.com/shop/product/auriculares-x",
+                "https://store.example.com/categoria/libreria",
+            ],
+        )
+        self.assertEqual(queue.resumen_control()["pendientes"], 2)
+
+    def test_product_priority_displaces_navigation_when_pending_queue_is_full(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
+            patch.object(scraper_runner, "_MAX_URLS_UNICAS_COLA", 20),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/categoria/a")
+            queue.append("https://store.example.com/categoria/b")
+            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/product/two")
+        self.assertEqual(
+            list(queue),
+            [
+                "https://store.example.com/product/two",
+                "https://store.example.com/product/one",
+            ],
+        )
+        summary = queue.resumen_control()
+        self.assertEqual(summary["pendientes"], 2)
+        self.assertEqual(summary["descartadas_por_limite"], 2)
+
+    def test_unique_url_budget_is_independent_from_smoke_test_pending_limit(self):
+        with (
+            patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"),
+            patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
+            patch.object(scraper_runner, "_MAX_URLS_UNICAS_COLA", 20),
+        ):
+            queue = scraper_runner._BoundedUniqueDeque()
+            queue.append("https://store.example.com/categoria/a")
+            queue.append("https://store.example.com/categoria/b")
+            # Aunque la cola pendiente esté llena, la ficha debe entrar y
+            # desplazar una URL de navegación, no ser rechazada por cupo global.
+            queue.append("https://store.example.com/product/sku-12345")
+        self.assertEqual(len(queue), 2)
+        self.assertEqual(queue[0], "https://store.example.com/product/sku-12345")
 
     def test_queue_event_log_ignores_non_url_items(self):
         with tempfile.TemporaryDirectory() as tmp:
