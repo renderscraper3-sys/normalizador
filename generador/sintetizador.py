@@ -113,6 +113,25 @@ def validar_identificadores_python_ascii(codigo: str) -> None:
     except SyntaxError:
         return
 
+    # Gemini ha emitido "andstr" como anotación por error tipográfico.
+    # compile() no lo detecta porque las anotaciones no se evalúan al compilar;
+    # el scraper recién fallaba al invocar la función.
+    anotaciones = []
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            anotaciones.extend(arg.annotation for arg in nodo.args.args if arg.annotation is not None)
+            anotaciones.extend(arg.annotation for arg in nodo.args.kwonlyargs if arg.annotation is not None)
+            if nodo.args.vararg and nodo.args.vararg.annotation is not None:
+                anotaciones.append(nodo.args.vararg.annotation)
+            if nodo.args.kwarg and nodo.args.kwarg.annotation is not None:
+                anotaciones.append(nodo.args.kwarg.annotation)
+            if nodo.returns is not None:
+                anotaciones.append(nodo.returns)
+        elif isinstance(nodo, ast.AnnAssign):
+            anotaciones.append(nodo.annotation)
+    if any(isinstance(x, ast.Name) and x.id == "andstr" for a in anotaciones for x in ast.walk(a)):
+        raise ValueError("Anotación Python inválida 'andstr'; probablemente debía ser 'str'.")
+
     invalidos = set()
     for nodo in ast.walk(arbol):
         nombre = None
