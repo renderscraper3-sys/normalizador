@@ -99,6 +99,17 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "devuelve un registro por EAN real/variante. No valides el texto combinado. No uses SKU como EAN/fallback. "
             "No tomes códigos de productos vecinos, grillas ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
         )
+    if any(marca in texto for marca in (
+        "MISSING_BRAND", "MARCA_VACIA_O_GENERICA", "MARCA_SIN_EVIDENCIA_EXPLICITA_EN_FICHA"
+    )):
+        resultado += (
+            "\n\nCORRECCIÓN DE MARCA EXPLÍCITA:\n"
+            "Revisa todas las señales específicas del producto: Product.brand/manufacturer (string u objeto name), "
+            "microdata itemprop brand/manufacturer, meta product:brand/brand, atributos data-* de marca y filas "
+            "de especificaciones rotuladas Marca/Brand/Fabricante/Manufacturer. Combina esas fuentes por EAN "
+            "antes de deduplicar. No infieras marca desde el título, nombre del comercio, categoría o SKU; "
+            "si no existe evidencia explícita, devuelve None y excluye la fila."
+        )
     if "EAN_SOURCE_USES_SKU" in texto:
         resultado += (
             "\n\nCORRECCIÓN DE FUENTE EAN:\n"
