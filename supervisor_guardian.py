@@ -538,12 +538,23 @@ def bucle_supervisor_worker() -> None:
 
         while True:
             if debe_iniciar_cierre_limpio():
-                registrar_log("[GUARDIÁN] Deadline alcanzado: deteniendo worker y cerrando antes de autoreiniciar.")
-                proc.terminate()
+                registrar_log(
+                    "[GUARDIÁN] Deadline alcanzado: solicitando cierre cooperativo del worker "
+                    "(hasta 180s para guardar estado y terminar operaciones acotadas en curso)."
+                )
+                proc.terminate()  # SIGTERM: el worker lo convierte en una solicitud cooperativa.
                 try:
-                    proc.wait(timeout=4)
+                    proc.wait(timeout=180)
                 except subprocess.TimeoutExpired:
+                    registrar_log(
+                        "[GUARDIÁN] El worker no confirmó el cierre cooperativo en 180s; "
+                        "se fuerza su detención para proteger el cierre global."
+                    )
                     proc.kill()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        registrar_log("[GUARDIÁN] Aviso: el worker no confirmó salida tras SIGKILL.")
                 ejecutar_cierre_limpio_cloud("Límite preventivo antes de fin de ventana cloud")
                 return
 
