@@ -490,12 +490,20 @@ def consultar_gemini_con_pool(
                             f"(tipo={tipo_cuota}, reintento_estimado={reset_estimado.isoformat()}); "
                             "se intentará otra combinación disponible."
                         )
-                elif "503" in msg_err or "UNAVAILABLE" in msg_err.upper():
+                elif any(code in msg_err for code in ("503", "500", "502", "504", "529", "408")) or any(
+                    marker in msg_err.upper() for marker in ("UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED")
+                ):
+                    status_http = next(
+                        (f"http_{code}" for code in ("503", "500", "502", "504", "529", "408") if code in msg_err),
+                        "transient_server_error",
+                    )
                     registrar_error(
-                        proyecto, modelo, nombre_variable, api_key, status="http_503",
+                        proyecto, modelo, nombre_variable, api_key, status=status_http,
                         elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
                         prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
                     )
+                    # Backoff corto por combinación/proyecto; el próximo intento
+                    # queda bajo control explícito del pool y la telemetría.
                     hasta = time.time() + 20.0
                     with _LOCK_POOL:
                         _COOLDOWNS[clave] = hasta
