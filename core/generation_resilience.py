@@ -89,13 +89,15 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "rel=next o sitemap. No agregues una variable o literal decorativo para satisfacer el control. "
             "Mantén límites de host, deduplicación y topes anti-bucle; conserva las fichas de muestra prioritarias."
         )
-    if "EAN_REFERENCE_MISMATCH" in texto:
+    if "EAN_REFERENCE_MISMATCH" in texto or "EAN_NOT_FOUND" in texto:
         resultado += (
             "\n\nCORRECCIÓN DE EAN DE REFERENCIA:\n"
             "La ficha de muestra tiene un EAN esperado que no aparece entre los resultados del extractor. "
-            "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin8/gtin12/gtin13/gtin14, "
-            "barcode o el nodo explícito cercano al EAN. No tomes códigos de productos vecinos, grillas, SKU "
-            "ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
+            "Usa la URL y el HTML de esa ficha como evidencia principal; busca gtin/gtin8/gtin12/gtin13/gtin14, "
+            "barcode o el nodo explícito cercano al EAN. Si un campo GTIN contiene una lista o varios códigos "
+            "separados por coma, punto y coma o espacios, separa y valida cada candidato individualmente; "
+            "devuelve un registro por EAN real/variante. No valides el texto combinado ni uses SKU como EAN/fallback. "
+            "No tomes códigos de productos vecinos, grillas ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
         )
     if "CAT1_ES_NOMBRE_DE_PRODUCTO" in texto or "CAT2_ES_NOMBRE_DE_PRODUCTO" in texto:
         resultado += (
@@ -133,8 +135,10 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
         resultado += (
             "\n\nCORRECCIÓN DE EXTRACTOR SIN COINCIDENCIA:\n"
             "La muestra HTML no produjo un producto. Examina el título, H1, EAN esperado, JSON-LD y metadatos "
-            "incluidos en el diagnóstico. Si el EAN esperado está en el HTML, corrige el mapeo de esa ficha; "
-            "si no está, no fuerces un resultado y prioriza otra URL de muestra conocida. No inventes selectores."
+            "incluidos en el diagnóstico. Si el EAN esperado está en el HTML o dentro de un GTIN JSON-LD con varios "
+            "códigos separados por coma/lista, corrige el mapeo: divide y valida cada GTIN individualmente. "
+            "Nunca uses SKU como EAN/fallback. Si el EAN no está, no fuerces un resultado y prioriza otra URL de muestra conocida. "
+            "No inventes selectores."
         )
     if "NO_PRIORITY_QUEUE" in texto:
         resultado += (
