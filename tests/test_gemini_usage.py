@@ -50,6 +50,23 @@ class GeminiUsageTests(unittest.TestCase):
         self.assertNotIn("secret-one", report)
         self.assertNotIn("secret-two", report)
 
+    def test_prompt_and_response_logs_are_detailed_but_redact_credentials(self):
+        fake_key = "AIza123456789012345678901234567890"
+        prompt = f"create scraper with key={fake_key} and Bearer abcdefghijklmnopqrstuvwxyz"
+        with patch.dict(os.environ, {"GEMINI_LOG_PROMPTS": "1"}, clear=True):
+            project = gemini_usage.registrar_intento(
+                "GEMINI_API_KEY", fake_key, "model-a", prompt=prompt
+            )
+            gemini_usage.registrar_exito(
+                project, "model-a", 10, 5, nombre_variable="GEMINI_API_KEY",
+                api_key=fake_key, response_text=f"generated {fake_key}",
+            )
+        with open(gemini_usage.RUTA_EVENTOS, "r", encoding="utf-8") as f:
+            events = [json.loads(line) for line in f if line.strip()]
+        self.assertIn("[API_KEY_REDACTED]", events[0]["prompt_text"])
+        self.assertNotIn(fake_key, json.dumps(events))
+        self.assertIn("[API_KEY_REDACTED]", events[1]["response_text"])
+
     def test_usage_is_split_by_credential_fingerprint(self):
         with patch.dict(os.environ, {}, clear=True):
             gemini_usage.registrar_intento("GEMINI_API_KEY", "credential-a", "model-a")
