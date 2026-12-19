@@ -136,8 +136,8 @@ def _append_event(event: dict[str, Any], prompt: str = "") -> None:
     os.makedirs(carpeta, exist_ok=True)
     event = dict(event)
     if prompt and os.getenv("GEMINI_LOG_PROMPTS", "0").strip().lower() in {"1", "true", "yes", "si"}:
-        safe_prompt = re.sub(r"(?i)(AIza[0-9A-Za-z_\\-]{20,})", "[API_KEY_REDACTED]", prompt)
-        safe_prompt = re.sub(r"(?i)(Bearer\\s+)[A-Za-z0-9._\\-]+", r"\\1[REDACTED]", safe_prompt)
+        safe_prompt = re.sub(r"(?i)(AIza[0-9A-Za-z_-]{20,})", "[API_KEY_REDACTED]", prompt)
+        safe_prompt = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._-]+", r"\1[REDACTED]", safe_prompt)
         event["prompt_text"] = safe_prompt[:MAX_PROMPT_LOG_CHARS]
         event["prompt_truncated"] = len(safe_prompt) > MAX_PROMPT_LOG_CHARS
     line = json.dumps(event, ensure_ascii=False, separators=(",", ":"))
@@ -253,10 +253,10 @@ def registrar_error(
 
 def _retry_info_seconds(message: str) -> int:
     text = str(message or "")
-    match = re.search(r"retryDelay['\\\"]?\\s*:\\s*['\\\"](?P<s>\\d+(?:\\.\\d+)?)s", text, re.I)
+    match = re.search(r"retryDelay['\"]?\s*:\s*['\"](?P<s>\d+(?:\.\d+)?)s", text, re.I)
     if match:
         return max(1, int(float(match.group("s"))))
-    match = re.search(r"Please retry in\\s+(?:(?P<h>\\d+)h)?(?:(?P<m>\\d+)m)?(?P<s>\\d+(?:\\.\\d+)?)s", text, re.I)
+    match = re.search(r"Please retry in\s+(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?P<s>\d+(?:\.\d+)?)s", text, re.I)
     if match:
         return max(1, int(match.group("h") or 0) * 3600 + int(match.group("m") or 0) * 60 + float(match.group("s") or 0))
     return 0
@@ -302,7 +302,7 @@ def obtener_reporte_diario() -> str:
         lines.append("Todavía no hay solicitudes registradas hoy.")
     for project, models in sorted(projects.items()):
         label = project if not project.startswith("sin_asignar:") else "PROYECTO SIN MAPEAR · " + project.split(":")[1] + " · " + project.split(":")[-1]
-        lines.append(f"\\n<b>{html.escape(label)}</b>")
+        lines.append(f"\n<b>{html.escape(label)}</b>")
         for model, stats in sorted(models.items()):
             requests = int(stats.get("requests", 0))
             limit = limits.get(project, {}).get(model)
@@ -322,5 +322,5 @@ def obtener_reporte_diario() -> str:
                     f"{int(key_stats.get('tokens_in', 0)):,}/{int(key_stats.get('tokens_out', 0)):,}"
                 )
     if not limits:
-        lines.append("\\n⚙️ GEMINI_PROJECT_MAP y GEMINI_RPD_LIMITS son opcionales para identificar proyectos y comparar RPD; sin el mapa, el consumo queda separado por huella de key, pero Google sigue aplicando cuota por proyecto.")
-    return "\\n".join(lines)
+        lines.append("\n⚙️ GEMINI_PROJECT_MAP y GEMINI_RPD_LIMITS son opcionales para identificar proyectos y comparar RPD; sin el mapa, el consumo queda separado por huella de key, pero Google sigue aplicando cuota por proyecto.")
+    return "\n".join(lines)
