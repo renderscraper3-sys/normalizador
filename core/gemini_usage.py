@@ -4,8 +4,10 @@ import hashlib
 import html
 import json
 import os
+import re
 import tempfile
-from datetime import datetime, time, timedelta
+import time
+from datetime import datetime, time as dt_time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -17,8 +19,11 @@ except ImportError:  # pragma: no cover - Windows fallback
 from config import OUT_DIR
 
 RUTA_USO = os.getenv("GEMINI_USAGE_FILE", os.path.join(OUT_DIR, "gemini_usage_daily.json"))
+RUTA_EVENTOS = os.getenv("GEMINI_REQUESTS_LOG", os.path.join(OUT_DIR, "gemini_requests.jsonl"))
 ZONA_CUOTA = ZoneInfo("America/Los_Angeles")
 ZONA_LOCAL = ZoneInfo("America/Argentina/Buenos_Aires")
+MAX_EVENTOS_JSONL = max(100, int(os.getenv("GEMINI_MAX_LOG_EVENTS", "10000")))
+MAX_PROMPT_LOG_CHARS = max(1000, int(os.getenv("GEMINI_MAX_PROMPT_LOG_CHARS", "100000")))
 
 
 def _leer_json() -> dict[str, Any]:
@@ -31,15 +36,15 @@ def _leer_json() -> dict[str, Any]:
 
 
 def _actualizar(mutador) -> dict[str, Any]:
-    os.makedirs(os.path.dirname(os.path.abspath(RUTA_USO)), exist_ok=True)
-    lock_path = RUTA_USO + ".lock"
-    with open(lock_path, "a+", encoding="utf-8") as lock:
+    carpeta = os.path.dirname(os.path.abspath(RUTA_USO))
+    os.makedirs(carpeta, exist_ok=True)
+    with open(RUTA_USO + ".lock", "a+", encoding="utf-8") as lock:
         if fcntl is not None:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         try:
             data = _leer_json()
             mutador(data)
-            fd, temporal = tempfile.mkstemp(prefix="gemini-usage-", dir=os.path.dirname(os.path.abspath(RUTA_USO)))
+            fd, temporal = tempfile.mkstemp(prefix="gemini-usage-", dir=carpeta)
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
@@ -68,108 +73,254 @@ def _limites_rpd() -> dict[str, dict[str, int]]:
         value = json.loads(os.getenv("GEMINI_RPD_LIMITS", "{}") or "{}")
         if not isinstance(value, dict):
             return {}
-        result = {}
-        for project, models in value.items():
-            if isinstance(models, dict):
-                result[str(project)] = {
-                    str(model): int(limit) for model, limit in models.items()
-                    if str(limit).isdigit() and int(limit) > 0
-                }
-        return result
+        return {
+            str(project): {
+                str(model): int(limit) for model, limit in models.items()
+                if str(limit).isdigit() and int(limit) > 0
+            }
+            for project, models in value.items() if isinstance(models, dict)
+        }
     except (ValueError, TypeError):
         return {}
 
 
+def huella_api_key(api_key: str) -> str:
+    return hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
+
+
 def resolver_proyecto(nombre_variable: str, api_key: str) -> str:
-    """Agrupa keys del mismo proyecto solo cuando el usuario declara el mapeo."""
     project = _proyectos_configurados().get(nombre_variable)
     if project:
         return project
-    huella = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:10]
-    return f"sin_asignar:{nombre_variable}:{huella}"
+    return f"sin_asignar:{nombre_variable}:{huella_api_key(api_key)}"
 
 
-def registrar_intento(nombre_variable: str, api_key: str, modelo: str, motivo: str = "no_especificado") -> str:
-    project = resolver_proyecto(nombre_variable, api_key)
+def _dia_y_ahora():
     now = datetime.now(ZONA_CUOTA)
-    day = now.date().isoformat()
+    return now.date().isoformat(), now
+
+
+def _entrada(data: dict[str, Any], day: str, project: str, model: str) -> dict[str, Any]:
+    return data.setdefault("days", {}).setdefault(day, {}).setdefault("projects", {}).setdefault(
+        project, {}
+    ).setdefault(model, {
+        "requests": 0, "success": 0, "errors_429": 0, "errors_other": 0,
+        "tokens_in": 0, "tokens_out": 0, "by_reason": {}, "by_key": {},
+    })
+
+
+def _entrada_key(entry: dict[str, Any], key_id: str) -> dict[str, Any]:
+    return entry.setdefault("by_key", {}).setdefault(key_id, {
+        "requests": 0, "success": 0, "errors_429": 0, "errors_other": 0,
+        "tokens_in": 0, "tokens_out": 0, "by_reason": {},
+    })
+
+
+def _evento_base(nombre_variable: str, api_key: str, modelo: str, motivo: str, **extra) -> dict[str, Any]:
+    now_utc = datetime.now(ZoneInfo("UTC"))
+    return {
+        "timestamp_utc": now_utc.isoformat(),
+        "timestamp_pacific": now_utc.astimezone(ZONA_CUOTA).isoformat(),
+        "quota_day_pacific": now_utc.astimezone(ZONA_CUOTA).date().isoformat(),
+        "api_key_variable": nombre_variable,
+        "api_key_fingerprint": huella_api_key(api_key),
+        "project": resolver_proyecto(nombre_variable, api_key),
+        "model": modelo,
+        "reason": motivo or "no_especificado",
+        **extra,
+    }
+
+
+def _append_event(event: dict[str, Any], prompt: str = "") -> None:
+    carpeta = os.path.dirname(os.path.abspath(RUTA_EVENTOS))
+    os.makedirs(carpeta, exist_ok=True)
+    event = dict(event)
+    if prompt and os.getenv("GEMINI_LOG_PROMPTS", "0").strip().lower() in {"1", "true", "yes", "si"}:
+        safe_prompt = re.sub(r"(?i)(AIza[0-9A-Za-z_\\-]{20,})", "[API_KEY_REDACTED]", prompt)
+        safe_prompt = re.sub(r"(?i)(Bearer\\s+)[A-Za-z0-9._\\-]+", r"\\1[REDACTED]", safe_prompt)
+        event["prompt_text"] = safe_prompt[:MAX_PROMPT_LOG_CHARS]
+        event["prompt_truncated"] = len(safe_prompt) > MAX_PROMPT_LOG_CHARS
+    line = json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+    with open(RUTA_EVENTOS, "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def registrar_intento(
+    nombre_variable: str, api_key: str, modelo: str,
+    motivo: str = "no_especificado", prompt: str = "",
+    attempt: int = 0, max_attempts: int = 0,
+) -> str:
+    project = resolver_proyecto(nombre_variable, api_key)
+    day, now = _dia_y_ahora()
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest() if prompt else ""
+    event = _evento_base(
+        nombre_variable, api_key, modelo, motivo, status="request_started",
+        attempt=attempt, max_attempts=max_attempts,
+        prompt_chars=len(prompt), prompt_sha256=prompt_hash,
+    )
 
     def mutate(data):
-        days = data.setdefault("days", {})
-        entry = days.setdefault(day, {}).setdefault("projects", {}).setdefault(project, {}).setdefault(
-            modelo, {"requests": 0, "success": 0, "tokens_in": 0, "tokens_out": 0, "errors_429": 0}
-        )
-        entry["requests"] = int(entry.get("requests", 0)) + 1
-        motivos = entry.setdefault("by_reason", {})
-        motivos[motivo] = int(motivos.get(motivo, 0)) + 1
+        entry = _entrada(data, day, project, modelo)
+        key = _entrada_key(entry, event["api_key_fingerprint"])
+        for target in (entry, key):
+            target["requests"] = int(target.get("requests", 0)) + 1
+            reasons = target.setdefault("by_reason", {})
+            reasons[motivo or "no_especificado"] = int(reasons.get(motivo or "no_especificado", 0)) + 1
         data["updated_at"] = now.isoformat()
 
     _actualizar(mutate)
+    _append_event(event, prompt=prompt)
     return project
 
 
-def registrar_exito(project: str, modelo: str, tokens_in: int, tokens_out: int) -> None:
-    day = datetime.now(ZONA_CUOTA).date().isoformat()
+def _registrar_resultado(
+    project: str, modelo: str, nombre_variable: str, api_key: str,
+    status: str, tokens_in: int = 0, tokens_out: int = 0,
+    elapsed_ms: int = 0, motivo: str = "no_especificado",
+    retry_after_seconds: int = 0, error: str = "",
+    prompt_chars: int = 0, prompt_sha256: str = "",
+    response_chars: int = 0, quota_type: str = "",
+) -> None:
+    day, now = _dia_y_ahora()
+    key_id = huella_api_key(api_key)
+    event = _evento_base(
+        nombre_variable, api_key, modelo, motivo, status=status,
+        tokens_in=max(0, int(tokens_in)), tokens_out=max(0, int(tokens_out)),
+        elapsed_ms=max(0, int(elapsed_ms)), retry_after_seconds=max(0, int(retry_after_seconds)),
+        quota_type=quota_type, prompt_chars=int(prompt_chars), prompt_sha256=prompt_sha256,
+        response_chars=int(response_chars), error=str(error or "")[:1200],
+    )
 
     def mutate(data):
-        entry = data.setdefault("days", {}).setdefault(day, {}).setdefault("projects", {}).setdefault(
-            project, {}
-        ).setdefault(modelo, {"requests": 0, "success": 0, "tokens_in": 0, "tokens_out": 0, "errors_429": 0})
-        entry["success"] = int(entry.get("success", 0)) + 1
-        entry["tokens_in"] = int(entry.get("tokens_in", 0)) + max(0, int(tokens_in))
-        entry["tokens_out"] = int(entry.get("tokens_out", 0)) + max(0, int(tokens_out))
+        entry = _entrada(data, day, project, modelo)
+        key = _entrada_key(entry, key_id)
+        if status == "success":
+            for target in (entry, key):
+                target["success"] = int(target.get("success", 0)) + 1
+                target["tokens_in"] = int(target.get("tokens_in", 0)) + max(0, int(tokens_in))
+                target["tokens_out"] = int(target.get("tokens_out", 0)) + max(0, int(tokens_out))
+        elif status == "http_429":
+            for target in (entry, key):
+                target["errors_429"] = int(target.get("errors_429", 0)) + 1
+        else:
+            for target in (entry, key):
+                target["errors_other"] = int(target.get("errors_other", 0)) + 1
+        data["updated_at"] = now.isoformat()
 
     _actualizar(mutate)
+    _append_event(event)
 
 
-def registrar_429(project: str, modelo: str) -> None:
-    day = datetime.now(ZONA_CUOTA).date().isoformat()
+def registrar_exito(
+    project: str, modelo: str, tokens_in: int, tokens_out: int,
+    nombre_variable: str = "", api_key: str = "", elapsed_ms: int = 0,
+    motivo: str = "no_especificado", prompt_chars: int = 0,
+    prompt_sha256: str = "", response_chars: int = 0,
+) -> None:
+    _registrar_resultado(
+        project, modelo, nombre_variable, api_key, "success",
+        tokens_in, tokens_out, elapsed_ms, motivo,
+        prompt_chars=prompt_chars, prompt_sha256=prompt_sha256,
+        response_chars=response_chars,
+    )
 
-    def mutate(data):
-        entry = data.setdefault("days", {}).setdefault(day, {}).setdefault("projects", {}).setdefault(
-            project, {}
-        ).setdefault(modelo, {"requests": 0, "success": 0, "tokens_in": 0, "tokens_out": 0, "errors_429": 0})
-        entry["errors_429"] = int(entry.get("errors_429", 0)) + 1
 
-    _actualizar(mutate)
+def registrar_429(
+    project: str, modelo: str, nombre_variable: str = "", api_key: str = "",
+    retry_after_seconds: int = 0, elapsed_ms: int = 0,
+    motivo: str = "no_especificado", error: str = "",
+    prompt_chars: int = 0, prompt_sha256: str = "", quota_type: str = "",
+) -> None:
+    _registrar_resultado(
+        project, modelo, nombre_variable, api_key, "http_429",
+        elapsed_ms=elapsed_ms, motivo=motivo, retry_after_seconds=retry_after_seconds,
+        error=error, prompt_chars=prompt_chars, prompt_sha256=prompt_sha256,
+        quota_type=quota_type,
+    )
+
+
+def registrar_error(
+    project: str, modelo: str, nombre_variable: str = "", api_key: str = "",
+    status: str = "error", elapsed_ms: int = 0, motivo: str = "no_especificado",
+    error: str = "", prompt_chars: int = 0, prompt_sha256: str = "",
+) -> None:
+    _registrar_resultado(
+        project, modelo, nombre_variable, api_key, status,
+        elapsed_ms=elapsed_ms, motivo=motivo, error=error,
+        prompt_chars=prompt_chars, prompt_sha256=prompt_sha256,
+    )
+
+
+def _retry_info_seconds(message: str) -> int:
+    text = str(message or "")
+    match = re.search(r"retryDelay['\\\"]?\\s*:\\s*['\\\"](?P<s>\\d+(?:\\.\\d+)?)s", text, re.I)
+    if match:
+        return max(1, int(float(match.group("s"))))
+    match = re.search(r"Please retry in\\s+(?:(?P<h>\\d+)h)?(?:(?P<m>\\d+)m)?(?P<s>\\d+(?:\\.\\d+)?)s", text, re.I)
+    if match:
+        return max(1, int(match.group("h") or 0) * 3600 + int(match.group("m") or 0) * 60 + float(match.group("s") or 0))
+    return 0
 
 
 def proximo_reinicio() -> datetime:
     now = datetime.now(ZONA_CUOTA)
     tomorrow = now.date() + timedelta(days=1)
-    return datetime.combine(tomorrow, time.min, tzinfo=ZONA_CUOTA)
+    return datetime.combine(tomorrow, dt_time.min, tzinfo=ZONA_CUOTA)
+
+
+def calcular_cooldown_429(mensaje: str, ahora: datetime | None = None) -> tuple[int, str, datetime]:
+    """Respeta RetryInfo; para RPD usa el próximo 00:00 PT, no una pausa fija de horas."""
+    texto = str(mensaje or "")
+    ahora = (ahora or datetime.now(ZONA_CUOTA)).astimezone(ZONA_CUOTA)
+    retry = _retry_info_seconds(texto)
+    diario = bool(re.search(r"PerDay|requests? per day|daily.{0,30}quota|RPD|per.day", texto, re.I))
+    if diario:
+        reset = proximo_reinicio()
+        hasta_reset = max(1, int((reset - ahora).total_seconds()))
+        segundos = min(retry, hasta_reset) if retry else hasta_reset
+        return segundos, "RPD_midnight_pacific", ahora + timedelta(seconds=segundos)
+    if retry:
+        return retry, "RetryInfo", ahora + timedelta(seconds=retry)
+    return 60, "fallback_60s_sin_retry_info", ahora + timedelta(seconds=60)
 
 
 def obtener_reporte_diario() -> str:
     now = datetime.now(ZONA_CUOTA)
     day = now.date().isoformat()
-    data = _leer_json()
-    projects = data.get("days", {}).get(day, {}).get("projects", {})
+    projects = _leer_json().get("days", {}).get(day, {}).get("projects", {})
     limits = _limites_rpd()
-    reset_local = proximo_reinicio().astimezone(ZONA_LOCAL).strftime("%d/%m %H:%M ART")
+    reset_pt = proximo_reinicio()
+    reset_local = reset_pt.astimezone(ZONA_LOCAL).strftime("%d/%m/%Y %H:%M ART")
     lines = [
         "📊 <b>Consumo diario Gemini</b>",
-        f"📅 Día de cuota: {day} (hora del Pacífico)",
-        f"🔄 Reinicio diario estimado: {reset_local}",
-        "Los contadores son solicitudes observadas por este worker; AI Studio no expone una API pública de cuota restante.",
+        f"📅 Día de cuota: {day} (Pacific Time)",
+        f"🔄 Próximo reinicio RPD: {reset_pt.strftime('%d/%m/%Y %H:%M %Z')} / {reset_local}",
+        "Cuotas Google: por proyecto y modelo; varias API keys del mismo proyecto comparten cuota.",
+        "Contadores propios: intentos observados, éxitos, errores, tokens y huella individual de cada key.",
     ]
     if not projects:
         lines.append("Todavía no hay solicitudes registradas hoy.")
     for project, models in sorted(projects.items()):
-        configured = not project.startswith("sin_asignar:")
-        project_label = project if configured else "Proyecto sin mapear · " + project.split(":")[1]
-        lines.append(f"\n<b>{project_label}</b>")
+        label = project if not project.startswith("sin_asignar:") else "PROYECTO SIN MAPEAR · " + project.split(":")[1] + " · " + project.split(":")[-1]
+        lines.append(f"\\n<b>{html.escape(label)}</b>")
         for model, stats in sorted(models.items()):
-            model = html.escape(str(model))
             requests = int(stats.get("requests", 0))
             limit = limits.get(project, {}).get(model)
             percent = f"{min(999.9, requests * 100 / limit):.1f}%" if limit else "N/D"
-            limit_text = f"{requests}/{limit} RPD" if limit else f"{requests} solicitudes · límite no configurado"
+            limit_text = f"{requests}/{limit} RPD" if limit else f"{requests} intentos · límite no configurado"
             lines.append(
-                f"• {model}: <b>{percent}</b> ({limit_text}) | OK {int(stats.get('success', 0))} "
-                f"| 429 {int(stats.get('errors_429', 0))} | tokens {int(stats.get('tokens_in', 0)):,} in / "
-                f"{int(stats.get('tokens_out', 0)):,} out"
+                f"• {html.escape(str(model))}: <b>{percent}</b> ({limit_text}) | "
+                f"OK {int(stats.get('success', 0))} | 429 {int(stats.get('errors_429', 0))} | "
+                f"otros {int(stats.get('errors_other', 0))} | tokens "
+                f"{int(stats.get('tokens_in', 0)):,} in / {int(stats.get('tokens_out', 0)):,} out"
             )
+            for fingerprint, key_stats in sorted((stats.get("by_key") or {}).items()):
+                lines.append(
+                    f"  ↳ key …{fingerprint[-8:]}: intentos {int(key_stats.get('requests', 0))}, "
+                    f"OK {int(key_stats.get('success', 0))}, 429 {int(key_stats.get('errors_429', 0))}, "
+                    f"otros {int(key_stats.get('errors_other', 0))}, tokens "
+                    f"{int(key_stats.get('tokens_in', 0)):,}/{int(key_stats.get('tokens_out', 0)):,}"
+                )
     if not limits:
-        lines.append("\n⚙️ Para mostrar porcentaje RPD, configurar GEMINI_PROJECT_MAP y GEMINI_RPD_LIMITS con los límites visibles en AI Studio.")
-    return "\n".join(lines)
+        lines.append("\\n⚙️ GEMINI_PROJECT_MAP y GEMINI_RPD_LIMITS son opcionales para identificar proyectos y comparar RPD; sin el mapa, el consumo queda separado por huella de key, pero Google sigue aplicando cuota por proyecto.")
+    return "\\n".join(lines)
