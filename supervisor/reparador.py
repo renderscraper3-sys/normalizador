@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
@@ -383,7 +384,7 @@ def probar_descubrimiento_sitemap_con_evidencia(
                 "muestras": len(candidatas),
                 "motivo": "main() no utiliza extraer_sitemaps_o_links; el parser no está conectado al crawler.",
             }
-        if re.search(r"(?:DELETE\\s+FROM|DROP\\s+TABLE)\\s+urls_visitadas", codigo, re.IGNORECASE):
+        if re.search(r"(?:DELETE\s+FROM|DROP\s+TABLE)\s+urls_visitadas", codigo, re.IGNORECASE):
             return {
                 "evaluado": True, "ok": False, "urls_descubiertas": 0,
                 "muestras": len(candidatas),
