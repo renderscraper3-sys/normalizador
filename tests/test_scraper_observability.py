@@ -11,6 +11,7 @@ from core import memoria_evolutiva, procesos, scraper_runner, supabase_sync
 from generador.sintetizador import (
     REGLAS_SCRAPER_PROMPT,
     normalizar_pragmas_sqlite_multisentencia,
+    compactar_radiografia_para_prompt,
     normalizar_imports_urllib_locales,
     validar_identificadores_python_ascii,
 )
@@ -25,6 +26,46 @@ from supervisor.reparador import probar_extractor_con_evidencia
 
 
 class ScraperObservabilityTests(unittest.TestCase):
+    def test_gemini_radiography_compaction_preserves_product_evidence_and_bounds_noise(self):
+        rad = {
+            "dominio": "store.example.com",
+            "ean_esperado_muestra_1": "4006381333931",
+            "ean_ref_presente_html": True,
+            "url_muestra_1": "https://store.example.com/product/1",
+            "muestras_evidencia": [{
+                "url": "https://store.example.com/product/1",
+                "h1": ["Auriculares Modelo X"],
+                "json_ld": ['{"@type":"Product","name":"Auriculares Modelo X"}'],
+                "meta_producto": {"product:brand": "Sony"},
+                "itemprop": ["name", "brand", "gtin13"],
+                "breadcrumbs": ["Electrónica > Audio"],
+                "html_completo": "X" * 50000,
+            }],
+            "evidencia_estructurada": {
+                "https://store.example.com/product/1": {
+                    "interpretacion": "product_structured_data",
+                    "ean_like_values": ["4006381333931"],
+                    "extruct": {"formatos_detectados": ["json-ld"], "productos": [{"name": "Auriculares Modelo X", "brand": "Sony"}]},
+                    "scrapling": {"title": "Auriculares", "meta_producto": {"brand": "Sony"}, "nodos_candidatos": ["<span itemprop='brand'>Sony</span>"]},
+                    "html_raw": "Y" * 50000,
+                }
+            },
+            "json_ld_blocks": ['{"@type":"Product","name":"Auriculares Modelo X"}'],
+            "huella_infraestructura": {"id": "abc123", "senales": ["itemprop:brand", "jsonld:product"], "confianza": "alta"},
+            "sitemap_info": {"total_urls_estimadas_sitemap": 1200, "sitemaps_detectados": ["https://store.example.com/sitemap.xml"]},
+        }
+        compacta = compactar_radiografia_para_prompt(rad)
+        self.assertEqual(compacta["ean_esperado_muestra_1"], "4006381333931")
+        self.assertTrue(compacta["ean_ref_presente_html"])
+        self.assertEqual(compacta["evidencia_estructurada"]["https://store.example.com/product/1"]["extruct"]["productos"][0]["brand"], "Sony")
+        self.assertIn("Electrónica > Audio", compacta["muestras_evidencia"][0]["breadcrumbs"])
+        serializada = json.dumps(compacta, ensure_ascii=False)
+        self.assertNotIn("html_completo", serializada)
+        self.assertNotIn("html_raw", serializada)
+        self.assertLess(len(serializada), 12000)
+
+
+
     def test_empty_completed_crawl_is_detected_even_with_historical_products(self):
         estado = {
             "status": "completed",
