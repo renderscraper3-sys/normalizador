@@ -167,6 +167,96 @@ def verificar_nombres_no_definidos(
     return True, "OK"
 
 
+def verificar_fuente_ean_segura(src: str, filename: str = "<scraper>") -> Tuple[bool, str]:
+    """Impide que un identificador SKU se use como si fuera un EAN/GTIN."""
+    try:
+        tree = ast.parse(src, filename=filename)
+    except SyntaxError as exc:
+        return False, f"EAN_SOURCE_AST_ERROR: {exc}"
+
+    alias_sku: set[str] = set()
+
+    def texto_literal(nodo: ast.AST) -> str:
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str):
+            return nodo.value.strip().lower()
+        return ""
+
+    def contiene_sku(nodo: ast.AST) -> bool:
+        for parte in ast.walk(nodo):
+            if isinstance(parte, ast.Name):
+                nombre = parte.id.lower()
+                if re.search(r"(?:^|_)sku(?:_|$)", nombre):
+                    return True
+                if nombre in alias_sku:
+                    return True
+            if isinstance(parte, ast.Constant) and isinstance(parte.value, str):
+                if re.search(r"(?:\\bsku\\b|data-product_sku|\\.sku)", parte.value, re.I):
+                    return True
+            if isinstance(parte, ast.Call) and isinstance(parte.func, ast.Attribute):
+                if parte.func.attr.lower() == "get" and parte.args and texto_literal(parte.args[0]) == "sku":
+                    return True
+            if isinstance(parte, ast.Subscript) and texto_literal(parte.slice) == "sku":
+                return True
+        return False
+
+    def nombres_objetivo(nodo: ast.AST) -> set[str]:
+        if isinstance(nodo, ast.Name):
+            return {nodo.id}
+        if isinstance(nodo, (ast.Tuple, ast.List)):
+            return set().union(*(nombres_objetivo(x) for x in nodo.elts)) if nodo.elts else set()
+        if isinstance(nodo, ast.Subscript) and texto_literal(nodo.slice) in {"ean", "gtin", "gtin8", "gtin12", "gtin13", "gtin14"}:
+            return {texto_literal(nodo.slice)}
+        return set()
+
+    # Propagar alias simples para detectar codigo = item.get("sku"); ean = codigo.
+    for _ in range(4):
+        nuevos = set()
+        for nodo in ast.walk(tree):
+            if isinstance(nodo, ast.Assign):
+                if contiene_sku(nodo.value):
+                    for objetivo in nodo.targets:
+                        nuevos.update(nombres_objetivo(objetivo))
+            elif isinstance(nodo, ast.AnnAssign) and nodo.value is not None:
+                if contiene_sku(nodo.value):
+                    nuevos.update(nombres_objetivo(nodo.target))
+        if nuevos.issubset(alias_sku):
+            break
+        alias_sku.update(nuevos)
+
+    claves_ean = {"ean", "gtin", "gtin8", "gtin12", "gtin13", "gtin14", "barcode", "codigo_ean"}
+    for nodo in ast.walk(tree):
+        if isinstance(nodo, ast.Assign):
+            objetivos = set().union(*(nombres_objetivo(x) for x in nodo.targets))
+            destino_ean = any(
+                re.search(r"(?:ean|gtin|barcode)", nombre.lower())
+                for nombre in objetivos
+            )
+            if destino_ean and contiene_sku(nodo.value):
+                return False, (
+                    "EAN_SOURCE_USES_SKU: el extractor usa SKU/identificador interno "
+                    "como fuente o fallback de EAN; usa únicamente GTIN/barcode explícito."
+                )
+        elif isinstance(nodo, ast.AnnAssign):
+            objetivos = nombres_objetivo(nodo.target)
+            destino_ean = any(
+                re.search(r"(?:ean|gtin|barcode)", nombre.lower())
+                for nombre in objetivos
+            )
+            if destino_ean and nodo.value is not None and contiene_sku(nodo.value):
+                return False, (
+                    "EAN_SOURCE_USES_SKU: el extractor usa SKU/identificador interno "
+                    "como fuente o fallback de EAN; usa únicamente GTIN/barcode explícito."
+                )
+        elif isinstance(nodo, ast.Dict):
+            for clave, valor in zip(nodo.keys, nodo.values):
+                if texto_literal(clave) in claves_ean and contiene_sku(valor):
+                    return False, (
+                        "EAN_SOURCE_USES_SKU: el campo ean/gtin se alimenta desde SKU; "
+                        "usa únicamente GTIN/barcode explícito."
+                    )
+    return True, "OK"
+
+
 def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -> Tuple[bool, str]:
     """Exige una misma collections.deque con prioridad de muestras y paginación ejecutable."""
     ok_nombres, msg_nombres = verificar_nombres_no_definidos(src, filename)
@@ -856,6 +946,11 @@ def validar_scraper_en_vivo(
             codigo_scraper = f.read()
     except OSError as exc:
         return False, f"No se pudo leer scraper para auditar el límite de productos: {exc}", [], "", 0
+    ok_fuente_ean, msg_fuente_ean = verificar_fuente_ean_segura(
+        codigo_scraper, filename=ruta_py
+    )
+    if not ok_fuente_ean:
+        return False, msg_fuente_ean, [], "", 0
     ok_contador, msg_contador = verificar_contador_productos_unicos(
         codigo_scraper, filename=ruta_py
     )
