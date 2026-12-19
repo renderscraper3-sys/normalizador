@@ -296,6 +296,75 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
     return True, "OK"
 
 
+def verificar_contador_productos_unicos(
+    src: str, filename: str = "<scraper>"
+) -> Tuple[bool, str]:
+    """Exige que el límite de extracción use el total real de EAN únicos en SQLite."""
+    try:
+        tree = ast.parse(src, filename=filename)
+    except SyntaxError as exc:
+        return False, f"MAX_PRODUCTOS_COUNTER_AST_ERROR: {exc}"
+
+    helper = next(
+        (
+            nodo for nodo in ast.walk(tree)
+            if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and nodo.name == "contar_productos_unicos"
+        ),
+        None,
+    )
+    if helper is None:
+        return False, (
+            "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS: falta "
+            "def contar_productos_unicos(conn) con COUNT(DISTINCT ean)."
+        )
+
+    sql_distinct = False
+    for nodo in ast.walk(helper):
+        if not isinstance(nodo, ast.Call):
+            continue
+        if not isinstance(nodo.func, ast.Attribute) or nodo.func.attr not in {"execute", "executescript"}:
+            continue
+        for argumento in nodo.args:
+            try:
+                sql = ast.literal_eval(argumento)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(sql, str) and re.search(
+                r"COUNT\s*\(\s*DISTINCT\s+ean",
+                sql,
+                re.IGNORECASE,
+            ):
+                sql_distinct = True
+                break
+        if sql_distinct:
+            break
+    if not sql_distinct:
+        return False, (
+            "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS: contar_productos_unicos debe consultar "
+            "SELECT COUNT(DISTINCT ean) FROM productos."
+        )
+
+    usado_en_bucle = False
+    for nodo in ast.walk(tree):
+        if not isinstance(nodo, (ast.While, ast.For, ast.AsyncFor)):
+            continue
+        if any(
+            isinstance(llamada, ast.Call)
+            and isinstance(llamada.func, ast.Name)
+            and llamada.func.id == "contar_productos_unicos"
+            for llamada in ast.walk(nodo)
+        ):
+            usado_en_bucle = True
+            break
+    if not usado_en_bucle:
+        return False, (
+            "MAX_PRODUCTOS_NO_MIDE_EAN_UNICOS: el contador debe participar en el "
+            "límite efectivo del crawler, no quedar como función sin uso."
+        )
+    return True, "OK"
+
+
 def verificar_soporte_paginacion(ruta_py: str) -> Tuple[bool, str]:
     """Lee el scraper y delega la validación estructural a su AST."""
     try:
@@ -624,6 +693,17 @@ def validar_scraper_en_vivo(
     ok_pag, msg_pag = verificar_soporte_paginacion(ruta_py)
     if not ok_pag:
         return False, msg_pag, [], "", 0
+
+    try:
+        with open(ruta_py, "r", encoding="utf-8") as f:
+            codigo_scraper = f.read()
+    except OSError as exc:
+        return False, f"No se pudo leer scraper para auditar el límite de productos: {exc}", [], "", 0
+    ok_contador, msg_contador = verificar_contador_productos_unicos(
+        codigo_scraper, filename=ruta_py
+    )
+    if not ok_contador:
+        return False, msg_contador, [], "", 0
 
     try:
         spec = importlib.util.spec_from_file_location("scraper_test_mod", ruta_py)

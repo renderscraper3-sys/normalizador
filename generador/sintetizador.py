@@ -227,6 +227,10 @@ REGLAS OBLIGATORIAS:
    - `cat2`: subcategoría real. Repetir `cat1` en `cat2` únicamente cuando la ficha o taxonomía de producto demuestre que la tienda tiene un solo nivel; si no hay evidencia, devolver None y no guardar la fila.
    - Opcionales: `precio` (float), `url` (str).
    - Al guardar en SQLite, soportar tanto `dict` como `list[dict]`: si devuelve lista, iterar cada variante e insertar cada EAN válido.
+   - Los contadores de progreso deben distinguir intentos, inserciones nuevas, actualizaciones y repetidos. Un INSERT OR REPLACE no demuestra una fila nueva.
+   - El límite `--max-productos` se mide SIEMPRE por cantidad de EAN únicos confirmados en SQLite (`SELECT COUNT(DISTINCT ean) FROM productos`), nunca por cantidad de intentos, filas procesadas ni variable `guardadas` incrementada a ciegas. Comprobar el total confirmado después de cada commit y detenerse solo al alcanzar el límite de EAN únicos válidos.
+   - Implementar obligatoriamente `def contar_productos_unicos(conn):` que ejecute exactamente `SELECT COUNT(DISTINCT ean) FROM productos` y devuelva el entero. Usar esa función en la condición real de corte del crawler cuando `--max-productos > 0`; no alcanza con definirla sin utilizarla.
+   - Preferir INSERT ... ON CONFLICT DO UPDATE (o INSERT OR IGNORE cuando corresponda) y usar cursor.rowcount/consulta posterior para diferenciar alta, actualización y repetido. No incrementar el contador de productos únicos por un UPDATE o un duplicado.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
    - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
    - Patrón estructural obligatorio (adaptar los nombres a las variables reales y usar esta misma cola durante el rastreo):
@@ -244,6 +248,8 @@ REGLAS OBLIGATORIAS:
    - Limitar a 80 enlaces internos nuevos por página y evitar volver a encolar URLs ya visitadas o ya presentes en la cola.
    - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.
 4. SITEMAPS Y PAGINACIÓN:
+   - Implementar recorrido RECURSIVO de sitemapindex: parsear cada `<loc>`; si apunta a otro sitemap XML, agregarlo a una cola de sitemaps y procesarlo hasta agotar la cola, con set de visitados, mismo host, profundidad máxima 4 y máximo 40 archivos sitemap por dominio. En urlset, extraer URLs de producto y agregarlas a la cola principal. No filtrar únicamente URLs que contengan literalmente `/producto/` porque las tiendas usan rutas distintas.
+   - Distinguir sitemapindex de urlset por sus elementos XML, no por el nombre del archivo. Resolver URLs relativas con urljoin y validar host antes de encolar.
    - En URLs `.xml` o contenido `<?xml`/`<urlset`/`<sitemapindex`, extraer `<loc>` con `re.findall(r'<loc>\\s*(https?://[^<\\s]+)\\s*</loc>', resp.text, re.I)`, nunca con `html.parser`.
    - `normalizar_url(u)` eliminando `#` y params basura (`utm_*`, `fbclid`, `gclid`, `orderby`, `order`, `dir`, `sort`, `limit`, `view`, `mode`, `filter*`, `filtro*`, `color`, `talle`, `size`, `min_price`, `max_price`), conservando solo estructurales (`p`, `page`, `pagina`, `offset`, `start`, `id`, `Pr`, `sku`, `categoria`).
    - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Sembrar fichas/muestras al frente (`appendleft`) y agregar descubrimientos relevantes al final (`append`). Si la cola llega al límite, preservar primero las fichas de muestra y páginas de producto; descartar el resto de forma determinista.
@@ -272,6 +278,9 @@ REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
 17. `cat1` y `cat2` deben ser categorías del producto y formar una jerarquía real. PROHIBIDO extraer `Marcas`, menús, filtros, breadcrumbs globales, títulos del sitio, EAN/GTIN o el nombre del producto como categoría. No emparejar categorías hermanas (ej. Aceites > Sal). Si no se puede demostrar la relación padre-hijo, devolver None y no guardar esa fila.
 18. Antes de insertar en SQLite, validar cada dict/list item de forma independiente: EAN GS1, nombre comercial, marca real, cat1 y cat2 coherentes. Rechazar la fila completa ante cualquier campo desplazado o dudoso; nunca completar campos con valores de otra columna ni inventarlos.\n19. PROHIBIDO usar temporada, verano, invierno, primavera, otoño, liquidación, sale, ofertas, novedades, colecciones, campañas o landing pages como cat1/cat2. Son páginas de navegación/promoción, no taxonomía del producto.\n20. No usar categorías por defecto como Almacén, General, Otros o la primera categoría del menú para rellenar campos faltantes. La ausencia de evidencia debe producir None y rechazo de esa fila.\n21. La evidencia de marca debe proceder de Product.brand/manufacturer, meta de producto o especificación explícita. La evidencia de categoría debe proceder de Product.category o breadcrumbs específicos de la ficha; nunca del menú global, header, footer ni de la ruta del CMS.
 22. Usar únicamente identificadores Python ASCII (`a-z`, `A-Z`, `0-9`, `_`). No introducir nombres Unicode ni caracteres invisibles en variables o funciones. Importar funciones de `urllib.parse` al nivel del módulo; no volver a importar localmente nombres como `urlencode` dentro de una función que ya los utiliza.
+23. No usar contadores de intentos de escritura como límite de productos. El máximo se basa en EAN únicos confirmados en SQLite.
+24. La corrección debe ser conservadora: partir del código anterior proporcionado, preservar funciones y capacidades que ya funcionan y modificar solo la causa demostrada. Si el cambio exige reestructurar, justificarlo en ===ANALISIS=== y mantener pruebas equivalentes.
+25. Recorrer sitemapindex anidados con límites de host, profundidad, cantidad y deduplicación; no asumir que el sitemap raíz contiene directamente las fichas.
 
 FORMATO DE RESPUESTA OBLIGATORIO:
 ===ESTRATEGIA===
@@ -427,15 +436,29 @@ def generar_codigo_scraper(
     radiografia: Dict[str, Any],
     feedback_error: str = "",
     motivo: str = "generacion_inicial",
+    codigo_anterior: str = "",
 ) -> Tuple[str, str, str, str]:
     ctx_mem = construir_contexto_memoria_compacto(str(radiografia.get("plataforma_detectada", "")), radiografia)
     partes = [REGLAS_SCRAPER_PROMPT]
     if ctx_mem:
         partes.append(ctx_mem)
+    if codigo_anterior.strip():
+        partes.append(
+            "BASE DE REPARACIÓN (código anterior completo; es la fuente de verdad para preservar lo que ya funciona):\n"
+            "Realizá una reparación mínima y localizada. No regeneres el scraper desde cero. "
+            "Conservá sin cambios las funciones, selectores, rutas de descubrimiento, paginación, "
+            "manejo HTTP, persistencia y contadores que no estén relacionados con el fallo reportado. "
+            "Si una función funciona, mantenela y modificá solo el punto defectuoso. "
+            "La respuesta sigue siendo el archivo Python completo, no un diff. "
+            "No elimines capacidades existentes salvo que demuestres que son incorrectas.\n"
+            "CODIGO_ANTERIOR:\n" + codigo_anterior
+        )
     partes.append(f"RADIOGRAFIA:\n{json.dumps(radiografia, ensure_ascii=False, separators=(',', ':'))}")
     if feedback_error:
         partes.append(
-            "CORRECCIÓN SOBRE FALLO ANTERIOR (debe lograr >=10 productos válidos con --max-productos 10):\n"
+            "CORRECCIÓN SOBRE FALLO ANTERIOR (debe lograr >=10 productos válidos y únicos con --max-productos 10):\n"
+            "El feedback describe el fallo a corregir, no autoriza a reemplazar el scraper entero. "
+            "La salida debe preservar las capacidades comprobadas de la BASE DE REPARACIÓN.\n"
             f"{feedback_error}"
         )
 
