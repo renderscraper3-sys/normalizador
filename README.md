@@ -549,6 +549,14 @@ Estos controles son requisitos del código generado, no evidencia de que Gemini 
 
 Durante la radiografía se conservan temporalmente, en memoria local, hasta seis respuestas HTML de fichas de la misma tienda junto con sus EAN de referencia. Después de comprobar el extractor principal, el validador ejecuta `extraer_producto(url, html)` sobre esas muestras ya descargadas y mide cuántas producen un producto válido y cuántas recuperan el EAN esperado.
 
+### Diagnóstico de sitemaps y colas vacías
+
+El runner también conserva hasta dos sitemaps XML ya descargados (incluidos `.xml.gz` cuando el contenido puede descomprimirse) como evidencia de diagnóstico. Registra si la respuesta es `sitemapindex` o `urlset`, cuántos elementos `loc` contiene y ejemplos de sus destinos. Esta evidencia se entrega al diagnóstico de reparación sin realizar requests adicionales. La generación exige recorrido recursivo, namespaces XML, comparación de host normalizada (con o sin `www.`) y límites de profundidad/cantidad.
+
+La telemetría distingue una deque realmente vacía de una deque que contiene elementos que no son URLs. Antes ambas situaciones se contabilizaban como `deques_no_url`, lo que podía etiquetar incorrectamente como cola mal formada un scraper cuyas muestras ya estaban visitadas y cuyo sitemap no aportó URLs nuevas.
+
+Los errores HTTP temporales del comercio (429 y respuestas gateway 502/503/504) se difieren con espera incremental y no consumen los tres intentos que llevan a cuarentena. Si el crawl confirma acceso HTTP restringido o rutas no disponibles, se omite la segunda llamada de reparación Gemini del mismo ciclo: cambiar selectores no corrige una respuesta que el sitio no entrega.
+
 - El laboratorio no realiza requests adicionales, no inicia otro crawler y no consume llamadas ni tokens de Gemini.
 - El HTML crudo se mantiene en una clave interna de la radiografía que el compactador de prompts no admite. Tampoco se incluye en la medición de tamaño del prompt.
 - El resultado es diagnóstico y se muestra en los logs y en el resultado de validación. Una variación entre fichas no provoca por sí sola el rechazo del scraper: el smoke-test principal, la validación GS1, la calidad semántica, la paginación y el mínimo de **10 productos válidos** siguen siendo los gates de aprobación.
