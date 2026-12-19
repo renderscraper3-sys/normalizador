@@ -694,7 +694,7 @@ def construir_diagnostico_crawl(telemetry_dir: str, estado: Dict[str, Any]) -> D
     except Exception:
         analizar_html_producto = None
 
-    for item in (estado.get("snapshots") or [])[:3]:
+    for item in (estado.get("snapshots") or [])[:6]:
         nombre = os.path.basename(str(item.get("file") or ""))
         if not nombre or nombre in {".", ".."}:
             continue
