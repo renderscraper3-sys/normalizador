@@ -307,7 +307,7 @@ La continuidad se determina con `pipeline_continuation.json`. El manifiesto solo
 Configuración del workflow productivo:
 
 - `timeout-minutes: 40` como límite externo del job, incluyendo instalación, cierre, sincronización y publicación de artifacts.
-- `MAX_RUNTIME_MIN=20` para la ventana de trabajo del supervisor.
+- `MAX_RUNTIME_MIN=26`: 20 minutos de trabajo y 6 minutos reservados para el cierre.
 - `MARGEN_CIERRE_SEG=360` (6 minutos reservados para detener el worker de forma cooperativa y cerrar integraciones).
 - `MAX_PROCESOS_SIMULTANEOS=8`.
 - Logs internos de worker cada 30 segundos.
@@ -321,7 +321,7 @@ No aumentar el tiempo ni la concurrencia para compensar problemas de persistenci
 
 ### Cierre cooperativo de una prueba de 20 minutos
 
-El workflow cloud dispone de 20 minutos de trabajo supervisado y reserva los últimos 6 minutos de esa ventana para el cierre. Cuando GitHub Actions solicita detener el worker (SIGTERM/SIGINT), este no interrumpe una escritura: marca la solicitud, termina la operación acotada que ya está en curso, guarda progreso/reporte/manifiesto y respalda scrapers/estado antes de salir. El supervisor espera hasta 180 segundos para que terminen operaciones acotadas en curso (el smoke-test tiene un límite propio de 95 segundos); solo fuerza el proceso si no confirma la salida. Luego reencola scrapers activos, los detiene, sincroniza SQLite a Supabase y respalda el estado.
+El workflow cloud dispone de 20 minutos efectivos de trabajo supervisado y suma 6 minutos de margen para iniciar el cierre ordenado. Cuando GitHub Actions solicita detener el worker (SIGTERM/SIGINT), este no interrumpe una escritura: marca la solicitud, termina la operación acotada que ya está en curso, guarda progreso/reporte/manifiesto y respalda scrapers/estado antes de salir. El supervisor espera hasta 180 segundos para que terminen operaciones acotadas en curso (el smoke-test tiene un límite propio de 95 segundos); solo fuerza el proceso si no confirma la salida. Luego reencola scrapers activos, los detiene, sincroniza SQLite a Supabase y respalda el estado.
 
 El job tiene un límite externo de 40 minutos para absorber instalación de dependencias, la espera cooperativa, el cierre, sincronización y publicación de artifacts. La concurrencia de scrapers permanece en 8; no se aumentan cuotas ni llamadas Gemini. La auto-continuación sigue desactivada por defecto. Una integración crítica degradada se reporta como error y no se disfraza como corrida exitosa.
 
