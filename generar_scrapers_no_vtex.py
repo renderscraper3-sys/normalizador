@@ -99,7 +99,9 @@ def registrar_incidente_y_salir(
         "url_muestra": url_muestra,
         "error_detalle": error_detalle,
         "logs_ejecucion": logs_ejecucion[-1800:],
-        "radiografia_compacta": radiografia,
+        "radiografia_compacta": {
+            k: v for k, v in radiografia.items() if k != "_muestras_html_offline"
+        },
     }
     with open(INCIDENTE_FILE, "w", encoding="utf-8") as f:
         json.dump(incidente, f, ensure_ascii=False, indent=2)
