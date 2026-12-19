@@ -12,9 +12,13 @@ from google.genai import errors, types
 
 from config import MODELOS_OPERATIVOS, OUT_DIR, TIMEOUT_GEMINI_SEG
 from core.metricas_corrida import incrementar_metricas_corrida, obtener_metricas_corrida
-from core.gemini_usage import (\n    calcular_cooldown_429, huella_api_key, registrar_429, registrar_error,\n    registrar_exito, registrar_intento, resolver_proyecto,\n)
+from core.gemini_usage import (
+    calcular_cooldown_429, huella_api_key, registrar_429, registrar_error,
+    registrar_exito, registrar_intento, resolver_proyecto,
+)
 
-_LOCK_POOL = threading.RLock()\n_INDICE_ROTACION_KEYS = 0
+_LOCK_POOL = threading.RLock()
+_INDICE_ROTACION_KEYS = 0
 _COOLDOWNS: Dict[str, float] = {}
 _CACHE_RESPUESTAS: Dict[str, Tuple[float, str, str]] = {}
 _ESTADO_CARGADO = False
