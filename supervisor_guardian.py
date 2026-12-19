@@ -271,7 +271,7 @@ def ejecutar_cierre_limpio_cloud(motivo: str) -> None:
         # el límite conservador de las sincronizaciones durante el scraping.
         subidas = sincronizar_todas_las_dbs(
             permitir_rotacion=False,
-            max_lotes_por_sync=20,
+            max_lotes_por_sync=80,
         )
 
         registrar_log("[CIERRE LIMPIO][4/5] Respaldando scrapers y estado...")
