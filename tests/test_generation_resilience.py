@@ -93,6 +93,15 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertGreater(registro["reintento_despues_epoch"], __import__("time").time())
         self.assertNotIn("shop.example", progreso["scrapers_cuarentena"])
 
+        diagnostico = {"generacion_fallida": {}, "scrapers_cuarentena": {}, "cola_ejecucion": []}
+        resultado_json = registrar_fallo_generacion(
+            diagnostico, "shop.example", "WooCommerce",
+            'DIAGNOSTICO_AUTOMATICO={"paginas_muestra":[{"http":429}]}',
+            max_intentos=1,
+        )
+        self.assertEqual(resultado_json["estado"], "DIFERIDA_TEMPORAL")
+        self.assertEqual(diagnostico["generacion_fallida"]["shop.example"]["intentos"], 0)
+
     def test_semantic_rejection_and_queue_validation_are_not_transient(self):
         self.assertFalse(es_error_gemini_transitorio("GEMINI_QA_RECHAZÓ_MUESTRA"))
         self.assertFalse(es_error_gemini_transitorio("NO_PRIORITY_QUEUE"))
