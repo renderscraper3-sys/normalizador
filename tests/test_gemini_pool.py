@@ -188,6 +188,35 @@ class GeminiPoolResilienceTests(unittest.TestCase):
         self.assertEqual(call.call_args.args[0], "key-two")
 
 
+    def test_key_rotation_is_persisted_between_requests(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one", "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_API_KEY_3": "key-three",
+        }, clear=True), patch.object(gemini_pool, "MODELOS_OPERATIVOS", ["model-a"]), patch.object(
+            gemini_pool, "_llamar_sync", return_value="ok"
+        ):
+            _first, label1 = gemini_pool.consultar_gemini_con_pool("prompt-rotation-1", clave_cache="rotation-1")
+            _second, label2 = gemini_pool.consultar_gemini_con_pool("prompt-rotation-2", clave_cache="rotation-2")
+        self.assertIn("Key #1/3", label1)
+        self.assertIn("Key #2/3", label2)
+        with open(gemini_pool._RUTA_ESTADO_COOLDOWN, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        self.assertEqual(saved["rotation_index"], 2)
+
+    def test_project_mapped_keys_share_the_same_cooldown_identity(self):
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "key-one",
+            "GEMINI_API_KEY_2": "key-two",
+            "GEMINI_PROJECT_MAP": json.dumps({
+                "GEMINI_API_KEY": "project-shared",
+                "GEMINI_API_KEY_2": "project-shared",
+            }),
+        }, clear=True):
+            self.assertEqual(
+                gemini_pool._id_cooldown("key-one", "model-a", "GEMINI_API_KEY"),
+                gemini_pool._id_cooldown("key-two", "model-a", "GEMINI_API_KEY_2"),
+            )
+
     def test_default_request_budget_stays_at_four_with_six_keys(self):
         with patch.dict(os.environ, {
             "GEMINI_API_KEY": "key-one", "GEMINI_API_KEY_2": "key-two",
