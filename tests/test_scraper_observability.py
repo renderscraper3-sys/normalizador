@@ -242,6 +242,72 @@ class ScraperObservabilityTests(unittest.TestCase):
             )
             self.assertFalse(rechazado["ok"])
 
+    def test_sitemap_evidence_loader_reads_saved_xml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            intento = Path(tmp) / "telemetria_scrapers" / "run-123" / "store_example_com_ar" / "try-1"
+            intento.mkdir(parents=True)
+            xml = (
+                '<s:sitemapindex xmlns:s="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                '<s:sitemap><s:loc>https://store.example.com.ar/sitemap-products.xml</s:loc></s:sitemap>'
+                '</s:sitemapindex>'
+            )
+            (intento / "sitemap_01.xml").write_text(xml, encoding="utf-8")
+            estado = {
+                "domain": "store.example.com.ar",
+                "attempt_id": "try-1",
+                "started_at": "2026-12-16T00:00:00+00:00",
+                "status": "completed",
+                "snapshots": [{
+                    "file": "sitemap_01.xml",
+                    "snapshot_kind": "sitemap",
+                    "url": "https://store.example.com.ar/sitemap.xml",
+                    "http_status": 200,
+                    "content_type": "application/xml",
+                    "sitemap_type": "sitemapindex",
+                    "sitemap_loc_count": 1,
+                    "sitemap_child_count": 1,
+                    "sitemap_url_count": 0,
+                    "sitemap_loc_samples": ["https://store.example.com.ar/sitemap-products.xml"],
+                }],
+            }
+            (intento / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_RUN_ID": "run-123"}):
+                evidencia = cargar_evidencias_sitemap(
+                    "store.example.com.ar", base_dir=tmp, max_archivos=2
+                )
+            self.assertEqual(len(evidencia), 1)
+            self.assertEqual(evidencia[0]["sitemap_type"], "sitemapindex")
+            self.assertIn("sitemap-products.xml", evidencia[0]["xml"])
+
+    def test_sitemap_repair_smoke_test_runs_helper_offline_and_checks_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scraper = os.path.join(tmp, "scraper_store.py")
+            with open(scraper, "w", encoding="utf-8") as f:
+                f.write(
+                    "import xml.etree.ElementTree as ET\\n"
+                    "def extraer_sitemaps_o_links(xml, base_netloc):\\n"
+                    "    root = ET.fromstring(xml)\\n"
+                    "    return [node.text.strip() for node in root.iter() "
+                    "if node.tag.rsplit('}', 1)[-1] == 'loc' and node.text]\\n"
+                )
+            evidencia = [{
+                "url": "https://www.store.example.com.ar/sitemap.xml",
+                "sitemap_type": "sitemapindex",
+                "xml": "<s:sitemapindex xmlns:s='urn:test'><s:sitemap><s:loc>https://www.store.example.com.ar/sitemap-products.xml</s:loc></s:sitemap></s:sitemapindex>",
+            }]
+            resultado = probar_descubrimiento_sitemap_con_evidencia(
+                scraper, "store.example.com.ar", evidencia
+            )
+            self.assertTrue(resultado["evaluado"])
+            self.assertTrue(resultado["ok"], resultado["motivo"])
+            self.assertEqual(resultado["urls_descubiertas"], 1)
+
+            evidencia[0]["xml"] = "<s:sitemapindex xmlns:s='urn:test'><s:sitemap><s:loc>https://evil.example/sitemap.xml</s:loc></s:sitemap></s:sitemapindex>"
+            rechazado = probar_descubrimiento_sitemap_con_evidencia(
+                scraper, "store.example.com.ar", evidencia
+            )
+            self.assertFalse(rechazado["ok"])
+
     def test_parser_smoke_test_requires_a_real_valid_product(self):
         with tempfile.TemporaryDirectory() as tmp:
             scraper = os.path.join(tmp, "scraper_store.py")
