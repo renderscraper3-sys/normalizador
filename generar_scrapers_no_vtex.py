@@ -201,6 +201,16 @@ def main() -> None:
 
         gestionar_cola_slots()
         dom = tienda["dominio"]
+        fallo_previo = (progreso.get("generacion_fallida") or {}).get(quitar_www(dom), {})
+        retry_after = float(fallo_previo.get("reintento_despues_epoch", 0) or 0) if isinstance(fallo_previo, dict) else 0.0
+        if retry_after > time.time():
+            espera = max(1, int(retry_after - time.time()))
+            print(
+                f"  [GENERACIÓN POSPUESTA][HTTP_COOLDOWN] {dom} | "
+                f"reintento en {espera}s | no se consume Gemini ni intento de generación.",
+                flush=True,
+            )
+            continue
         plat = str(tienda.get("plataforma", "Desconocida"))
         slug = slug_dominio(dom)
         ruta_scraper = os.path.join(OUT_DIR, f"scraper_{slug}.py")
