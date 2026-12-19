@@ -560,4 +560,8 @@ El runner también conserva hasta dos sitemaps XML ya descargados (incluidos `.x
 
 La telemetría distingue una deque realmente vacía de una deque que contiene elementos que no son URLs. Antes ambas situaciones se contabilizaban como `deques_no_url`, lo que podía etiquetar incorrectamente como cola mal formada un scraper cuyas muestras ya estaban visitadas y cuyo sitemap no aportó URLs nuevas.
 
+La captura de fichas ahora exige señales estructuradas de producto (JSON-LD, microdata, metadatos de producto o URL de ficha con H1 y EAN). Una página de inicio o cuenta que simplemente muestre códigos EAN de una grilla ya no se etiqueta como ficha candidata ni desplaza muestras reales del diagnóstico.
+
+La validación semántica también excluye el breadcrumb terminal cuando coincide con `Product.name` o el H1. Si la tienda tiene una sola categoría real, esa categoría puede repetirse en cat1/cat2; el nombre del producto no puede rellenar artificialmente el segundo nivel.
+
 Los errores HTTP temporales del comercio (429 y respuestas gateway 502/503/504) se difieren con espera incremental y no consumen los tres intentos que llevan a cuarentena. Si el crawl confirma acceso HTTP restringido o rutas no disponibles, se omite la segunda llamada de reparación Gemini del mismo ciclo: cambiar selectores no corrige una respuesta que el sitio no entrega.
