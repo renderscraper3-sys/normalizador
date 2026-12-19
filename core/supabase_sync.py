@@ -418,6 +418,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
     permitir_rotacion: bool = True,
     dominio_origen: str = "",
     mapa_slugs: Optional[Dict[str, str]] = None,
+    max_lotes_por_sync: Optional[int] = None,
 ) -> int:
     sb = obtener_cliente_supabase()
     if sb is None or not os.path.exists(db_path):
@@ -444,7 +445,9 @@ def _sincronizar_db_sqlite_a_supabase_impl(
         _sincronizar_observaciones_pendientes(sb, conn)
 
         lotes_procesados = 0
-        max_lotes_por_sync = max(1, int(os.getenv("SUPABASE_MAX_LOTES_POR_SYNC", "4")))
+        if max_lotes_por_sync is None:
+            max_lotes_por_sync = int(os.getenv("SUPABASE_MAX_LOTES_POR_SYNC", "4"))
+        max_lotes_por_sync = max(1, min(100, int(max_lotes_por_sync)))
         print(
             f"[SUPABASE SYNC START] tienda={tienda_norm or dominio_tienda or 'desconocida'} "
             f"db={os.path.basename(db_path)} batch_size={SUPABASE_BATCH_SIZE} "
@@ -457,6 +460,7 @@ def _sincronizar_db_sqlite_a_supabase_impl(
                 SELECT rowid, ean, nombre, marca, cat1, cat2, precio, url, scraped_at
                 FROM productos
                 WHERE COALESCE(sincronizado_supabase, 0) = 0
+                ORDER BY rowid ASC
                 LIMIT ?
                 """,
                 (SUPABASE_BATCH_SIZE,),
@@ -767,6 +771,7 @@ def sincronizar_db_sqlite_a_supabase(
     permitir_rotacion: bool = True,
     dominio_origen: str = "",
     mapa_slugs: Optional[Dict[str, str]] = None,
+    max_lotes_por_sync: Optional[int] = None,
 ) -> int:
     with _bloquear_sync_db(db_path):
         return _sincronizar_db_sqlite_a_supabase_impl(
@@ -775,6 +780,7 @@ def sincronizar_db_sqlite_a_supabase(
             permitir_rotacion=permitir_rotacion,
             dominio_origen=dominio_origen,
             mapa_slugs=mapa_slugs,
+            max_lotes_por_sync=max_lotes_por_sync,
         )
 
 
@@ -864,7 +870,10 @@ def exportar_observaciones_mercado_pendientes(directorio: str = OUT_DIR) -> str:
     return destino
 
 
-def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
+def sincronizar_todas_las_dbs(
+    permitir_rotacion: bool = True,
+    max_lotes_por_sync: Optional[int] = None,
+) -> int:
     """Sincroniza solo DB libres; las DB activas se conservan localmente para evitar contención."""
     if not os.path.isdir(OUT_DIR):
         return 0
@@ -912,6 +921,7 @@ def sincronizar_todas_las_dbs(permitir_rotacion: bool = True) -> int:
             permitir_rotacion=permitir_rotacion,
             dominio_origen=dominio,
             mapa_slugs=mapa_slugs,
+            max_lotes_por_sync=max_lotes_por_sync,
         )
 
     if activas_diferidas:
