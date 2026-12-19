@@ -43,6 +43,24 @@ class GenerationQueueFairnessTests(unittest.TestCase):
         )
         self.assertEqual(len(orden), len(pendientes))
 
+    def test_http_cooldown_stores_are_deferred_after_ready_candidates(self):
+        pendientes = [
+            (200, "rate limited", tienda("limitada.com")),
+            (100, "normal", tienda("nueva.com")),
+        ]
+        fallos = {
+            "limitada.com": {
+                "intentos": 0,
+                "transitorio": True,
+                "reintento_despues_epoch": 9999999999,
+            }
+        }
+        orden = ordenar_pendientes_por_fallos(pendientes, fallos)
+        self.assertEqual(
+            [item[2]["dominio"] for item in orden],
+            ["nueva.com", "limitada.com"],
+        )
+
     def test_failed_stores_are_ordered_by_attempt_count_before_score(self):
         pendientes = [
             (180, "dos", tienda("dos.com")),
