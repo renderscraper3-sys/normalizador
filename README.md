@@ -101,6 +101,12 @@ flowchart TD
 
 ### Diagnóstico de autorreparación sin servicios externos
 
+### Continuidad de reparación entre workflows
+
+Cuando un dominio vuelve a quedar pendiente por un fallo de generación, el siguiente workflow consulta su registro persistido de `generacion_fallida`. Si el candidato Python anterior fue restaurado desde el respaldo de scrapers, Gemini recibe ese archivo como base y el diagnóstico anterior como feedback de reparación; no vuelve automáticamente a generar desde cero. Si el archivo no está disponible, conserva al menos el error previo para orientar la nueva generación. La reutilización se limita al mismo dominio y a candidatos de tamaño acotado.
+
+La cantidad máxima de llamadas Gemini por dominio no aumenta: se reutilizan los dos intentos internos ya configurados. La validación sigue exigiendo 10 productos válidos; una reparación previa nunca se considera aprobada por haber sido guardada o restaurada.
+
 La validación aprovecha los snapshots HTML que el propio runner ya capturó durante el smoke-test. Sin descargar páginas adicionales ni hacer llamadas extra a Gemini, vuelve a analizarlos con Extruct/Scrapling y adjunta al feedback una evidencia JSON acotada: códigos HTTP, candidatos de producto, EAN visibles, JSON-LD Product, metadatos, encabezados y nodos candidatos.
 
 El diagnóstico distingue hipótesis de acceso HTTP/rutas inválidas, descubrimiento/renderizado y mapeo del extractor. Son hipótesis basadas en evidencia, no aprobaciones automáticas: Gemini debe conservar las partes del crawler que funcionan, corregir el componente indicado y volver a pasar la validación completa. Si no hay evidencia suficiente, el sistema lo declara y no autoriza a inventar selectores, marcas, categorías o EAN.

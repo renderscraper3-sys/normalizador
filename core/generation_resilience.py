@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 
 _GEMINI_TRANSIENT_MARKERS = (
     "GEMINI_COOLDOWN_ACTIVO",
@@ -26,6 +28,33 @@ def es_error_gemini_transitorio(error: object) -> bool:
     """Identifica indisponibilidad temporal; no debe consumir intentos de una tienda."""
     texto = str(error or "").upper()
     return any(marcador in texto for marcador in _GEMINI_TRANSIENT_MARKERS)
+
+
+
+def cargar_contexto_reparacion_persistida(
+    progreso: object, dominio: str, ruta_scraper: str, max_codigo_chars: int = 100000
+) -> tuple[str, str]:
+    """Recupera el último candidato fallido y su diagnóstico para el siguiente workflow."""
+    if not isinstance(progreso, dict):
+        return "", ""
+    host = str(dominio or "").strip().lower().removeprefix("www.")
+    fallos = progreso.get("generacion_fallida") or {}
+    registro = fallos.get(host) if isinstance(fallos, dict) else None
+    if not isinstance(registro, dict):
+        return "", ""
+
+    error = str(registro.get("ultimo_error") or "")
+    feedback = construir_feedback_generacion(error) if error else ""
+    codigo = ""
+    try:
+        if os.path.isfile(ruta_scraper) and os.path.getsize(ruta_scraper) <= max_codigo_chars * 4:
+            with open(ruta_scraper, "r", encoding="utf-8") as archivo:
+                candidato = archivo.read(max_codigo_chars + 1)
+            if len(candidato) <= max_codigo_chars and len(candidato.strip()) >= 100:
+                codigo = candidato
+    except (OSError, UnicodeError):
+        codigo = ""
+    return codigo, feedback
 
 
 def construir_feedback_generacion(error: object, logs: str = "") -> str:
