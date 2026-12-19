@@ -183,8 +183,6 @@ jobs:
             scrapers_generados/datos_*.db
             scrapers_generados/datos_*.db-wal
             scrapers_generados/datos_*.db-journal
-            scrapers_generados/gemini_cooldowns.json
-            scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
 
       - name: Guardar estado Gemini aunque el supervisor falle o se cancele
