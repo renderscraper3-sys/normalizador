@@ -56,6 +56,7 @@ jobs:
       - name: Auditar calidad histórica del catálogo (solo lectura)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         run: python ops/auditoria_calidad_productos.py --output product_quality_audit
 
