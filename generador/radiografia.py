@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from config import SENSORES_RADIOGRAFIA_FILE
 from core.memoria_evolutiva import LOCK_ESTADO, _leer_o_hidratar_json
 from core.supabase_sync import guardar_estado_cloud
+from generador.evidencia_html import analizar_html_producto
 
 HEADERS_HTTP = {
     "User-Agent": (
@@ -434,6 +435,14 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
         if len(links_internos) >= max_links:
             break
 
+    # Extruct descubre Product JSON-LD/Microdata; Scrapling analiza DOM, metas y nodos
+    # candidatos. Ambos trabajan sobre HTML ya descargado: no duplican requests.
+    evidencia_estructurada = {}
+    for url_evidencia, html_evidencia in list(html_muestras.items())[:5]:
+        evidencia_estructurada[url_evidencia] = analizar_html_producto(
+            url_evidencia, html_evidencia
+        )
+
     radiografia = {
         "dominio": tienda["dominio"],
         "base_url": base_url,
@@ -454,6 +463,7 @@ def extraer_radiografia_pagina(tienda: Dict[str, Any]) -> Tuple[str, str, Dict[s
         ),
         "muestras_probadas": muestras_probadas[:6],
         "muestras_evidencia": muestras_evidencia,
+        "evidencia_estructurada": evidencia_estructurada,
         "huella_infraestructura": huella_infraestructura,
         "h1": h1_list,
         "meta_tags": metas,
