@@ -304,7 +304,7 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
                 try:
                     import gzip
                     xml_text = gzip.decompress(body).decode("utf-8", errors="replace")
-                except (OSError, EOFError):
+                except Exception:
                     pass
 
         if status < 300:
