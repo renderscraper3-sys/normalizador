@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
+import threading
 import time
 import warnings
 from typing import Any, Dict
@@ -46,6 +48,41 @@ warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 MIN_URLS_ESTIMADAS_CONVENIENCIA = 25
 MAX_INTENTOS_INTERNOS = 2
 PAUSA_ENTRE_TIENDAS = 1.2
+
+_EVENTO_CIERRE_SOLICITADO = threading.Event()
+
+
+def _solicitar_cierre(signum: int, frame: Any) -> None:
+    """Marca un cierre solicitado por GitHub Actions sin interrumpir una escritura."""
+    _EVENTO_CIERRE_SOLICITADO.set()
+
+
+def _instalar_manejadores_cierre() -> None:
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, _solicitar_cierre)
+
+
+def _debe_cerrar_worker() -> bool:
+    return _EVENTO_CIERRE_SOLICITADO.is_set() or debe_iniciar_cierre_limpio()
+
+
+def _persistir_cierre_worker(
+    progreso: Dict[str, Any],
+    reporte: list,
+    restantes: int,
+    motivo: str,
+) -> None:
+    """Guarda cola, reporte, manifiesto y respaldos antes de abandonar el worker."""
+    print(
+        f"\\n[CIERRE COOPERATIVO] {motivo}; quedan {max(0, restantes)} tiendas por generar.",
+        flush=True,
+    )
+    guardar_progreso(progreso, sync_nube=True)
+    _registrar_pendientes_generacion(progreso, max(0, restantes), motivo)
+    guardar_reporte(reporte)
+    respaldar_scrapers_generados_cloud()
+    respaldar_todos_los_estados_cloud()
+    print("[CIERRE COOPERATIVO] Progreso, reporte y respaldos confirmados.", flush=True)
 
 
 def registrar_incidente_y_salir(
@@ -96,6 +133,7 @@ def _registrar_pendientes_generacion(
 
 
 def main() -> None:
+    _instalar_manejadores_cierre()
     modo_auto = "--auto" in sys.argv
     os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -150,14 +188,12 @@ def main() -> None:
         return
 
     for idx, (sc_tienda, motivo_sc, tienda) in enumerate(pendientes, 1):
-        if debe_iniciar_cierre_limpio():
+        if _debe_cerrar_worker():
             restantes = len(pendientes) - idx + 1
-            print(f"\n[CORTE PREVENTIVO] Deteniendo generación limpiamente ({resumen_tiempo()}); quedan {restantes} tiendas.", flush=True)
-            guardar_progreso(progreso, sync_nube=True)
-            _registrar_pendientes_generacion(progreso, restantes, "Corte preventivo durante generación")
-            guardar_reporte(reporte)
-            respaldar_scrapers_generados_cloud()
-            respaldar_todos_los_estados_cloud()
+            _persistir_cierre_worker(
+                progreso, reporte, restantes,
+                f"Corte preventivo durante generación ({resumen_tiempo()})",
+            )
             return
 
         gestionar_cola_slots()
@@ -189,6 +225,14 @@ def main() -> None:
                 flush=True,
             )
             continue
+
+        if _debe_cerrar_worker():
+            restantes = len(pendientes) - idx + 1
+            _persistir_cierre_worker(
+                progreso, reporte, restantes,
+                "Cierre solicitado después de completar la radiografía",
+            )
+            return
 
         sm_info = radiografia.get("sitemap_info", {})
         urls_sm = int(sm_info.get("total_urls_estimadas_sitemap", 0))
@@ -234,12 +278,12 @@ def main() -> None:
                     flush=True,
                 )
             for intento in range(1, MAX_INTENTOS_INTERNOS + 1):
-                if debe_iniciar_cierre_limpio():
+                if _debe_cerrar_worker():
                     restantes = len(pendientes) - idx + 1
-                    guardar_progreso(progreso, sync_nube=True)
-                    _registrar_pendientes_generacion(progreso, restantes, "Corte preventivo durante generación Gemini")
-                    respaldar_scrapers_generados_cloud()
-                    respaldar_todos_los_estados_cloud()
+                    _persistir_cierre_worker(
+                        progreso, reporte, restantes,
+                        "Corte preventivo antes de una llamada Gemini",
+                    )
                     return
 
                 intentos_usados = intento
@@ -282,6 +326,16 @@ def main() -> None:
                     print(f"     [ESPERA API {intento}/{MAX_INTENTOS_INTERNOS}] {str(e_api)[:140]}", flush=True)
                     time.sleep(8)
                     continue
+
+                # Si llegó SIGTERM durante la petición, no sobrescribir un scraper
+                # existente con un candidato todavía no validado.
+                if _debe_cerrar_worker():
+                    restantes = len(pendientes) - idx + 1
+                    _persistir_cierre_worker(
+                        progreso, reporte, restantes,
+                        "Cierre solicitado después de recibir la respuesta Gemini",
+                    )
+                    return
 
                 estrategia_actual = f"{est} [{modelo_usado}]"
                 analisis_actual = ana

@@ -23,7 +23,7 @@ concurrency:
 jobs:
   ejecutar-supervisor:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
 
     steps:
       - name: Clonar repositorio
@@ -63,8 +63,8 @@ jobs:
         id: supervisor
         env:
           MODO_CLOUD: "1"
-          MAX_RUNTIME_MIN: "5"
-          MARGEN_CIERRE_SEG: "120"
+          MAX_RUNTIME_MIN: "20"
+          MARGEN_CIERRE_SEG: "360"
           MAX_PROCESOS_SIMULTANEOS: "8"
           INTERVALO_LOGS_CMD_SEG: "30"
           GEMINI_MODEL: "gemini-3.5-flash-lite"

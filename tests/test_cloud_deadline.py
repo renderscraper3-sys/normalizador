@@ -36,5 +36,14 @@ class CloudDeadlineTests(unittest.TestCase):
             self.assertEqual(tiempo_cloud.timeout_fusible_cierre_seg(), 300)
 
 
+    def test_twenty_minute_run_starts_shutdown_with_six_minutes_remaining(self):
+        with patch("core.tiempo_cloud.MAX_RUNTIME_MIN", 20):
+            with patch("core.tiempo_cloud.MARGEN_CIERRE_SEG", 360):
+                with patch.object(tiempo_cloud, "_INICIO_PIPELINE_EPOCH", 1000):
+                    with patch("core.tiempo_cloud.time.time", return_value=1000 + 14 * 60):
+                        self.assertTrue(tiempo_cloud.debe_iniciar_cierre_limpio())
+                        self.assertEqual(tiempo_cloud.segundos_restantes(), 360)
+
+
 if __name__ == "__main__":
     unittest.main()

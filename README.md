@@ -306,9 +306,9 @@ La continuidad se determina con `pipeline_continuation.json`. El manifiesto solo
 
 Configuración del workflow productivo:
 
-- `timeout-minutes: 10` para el job.
-- `MAX_RUNTIME_MIN=5` para el supervisor.
-- `MARGEN_CIERRE_SEG=120`.
+- `timeout-minutes: 40` como límite externo del job, incluyendo instalación, cierre, sincronización y publicación de artifacts.
+- `MAX_RUNTIME_MIN=20` para la ventana de trabajo del supervisor.
+- `MARGEN_CIERRE_SEG=360` (6 minutos reservados para detener el worker de forma cooperativa y cerrar integraciones).
 - `MAX_PROCESOS_SIMULTANEOS=8`.
 - Logs internos de worker cada 30 segundos.
 - Gemini con hasta 10 variables de clave inyectadas por el workflow.
@@ -318,6 +318,12 @@ Configuración del workflow productivo:
 - `auto_continue=false` por defecto: cada prueba manual ejecuta una sola ventana. Activarlo únicamente cuando se quiera permitir la cadena automática, que siempre respeta `retry_after_epoch`.
 
 No aumentar el tiempo ni la concurrencia para compensar problemas de persistencia, validación o extracción sin medir antes el cuello de botella.
+
+### Cierre cooperativo de una prueba de 20 minutos
+
+El workflow cloud dispone de 20 minutos de trabajo supervisado y reserva los últimos 6 minutos de esa ventana para el cierre. Cuando GitHub Actions solicita detener el worker (SIGTERM/SIGINT), este no interrumpe una escritura: marca la solicitud, termina la operación acotada que ya está en curso, guarda progreso/reporte/manifiesto y respalda scrapers/estado antes de salir. El supervisor espera hasta 110 segundos para que termine una validación en curso (el smoke-test tiene un límite propio de 95 segundos); solo fuerza el proceso si no confirma la salida. Luego reencola scrapers activos, los detiene, sincroniza SQLite a Supabase y respalda el estado.
+
+El job tiene un límite externo de 40 minutos para absorber instalación de dependencias, la espera cooperativa, el cierre, sincronización y publicación de artifacts. La concurrencia de scrapers permanece en 8; no se aumentan cuotas ni llamadas Gemini. La auto-continuación sigue desactivada por defecto. Una integración crítica degradada se reporta como error y no se disfraza como corrida exitosa.
 
 ### Auditoría semántica
 
