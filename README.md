@@ -99,6 +99,14 @@ flowchart TD
 
 ### Generación
 
+### Diagnóstico de autorreparación sin servicios externos
+
+La validación aprovecha los snapshots HTML que el propio runner ya capturó durante el smoke-test. Sin descargar páginas adicionales ni hacer llamadas extra a Gemini, vuelve a analizarlos con Extruct/Scrapling y adjunta al feedback una evidencia JSON acotada: códigos HTTP, candidatos de producto, EAN visibles, JSON-LD Product, metadatos, encabezados y nodos candidatos.
+
+El diagnóstico distingue hipótesis de acceso HTTP/rutas inválidas, descubrimiento/renderizado y mapeo del extractor. Son hipótesis basadas en evidencia, no aprobaciones automáticas: Gemini debe conservar las partes del crawler que funcionan, corregir el componente indicado y volver a pasar la validación completa. Si no hay evidencia suficiente, el sistema lo declara y no autoriza a inventar selectores, marcas, categorías o EAN.
+
+Este mecanismo reutiliza archivos de la misma prueba, no agrega proveedores, dependencias, requests de red ni consumo de cuota de Gemini. La aprobación sigue exigiendo 10 productos válidos y los controles semánticos existentes.
+
 - `generador/triaje.py`: prioriza tiendas elegibles y mantiene historial de fallos.
 - `generador/radiografia.py`: descarga muestras y extrae señales estructurales.
 - `generador/sintetizador.py`: arma el prompt, incorpora memoria y llama a `core/gemini_pool.py`.
