@@ -120,6 +120,7 @@ def consultar_gemini_reparacion(
             clave: contexto.get(clave)
             for clave in (
                 "evidencia_html_real",
+                "evidencia_sitemap_real",
                 "telemetria_runtime",
                 "log_scraper_completo_relevante",
                 "stats_db",
