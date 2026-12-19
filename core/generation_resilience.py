@@ -99,6 +99,14 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "devuelve un registro por EAN real/variante. No valides el texto combinado. No uses SKU como EAN/fallback. "
             "No tomes códigos de productos vecinos, grillas ni identificadores internos. Si el código no es un EAN GS1 real, rechaza el producto."
         )
+    if "EAN_SOURCE_USES_SKU" in texto:
+        resultado += (
+            "\\n\\nCORRECCIÓN DE FUENTE EAN:\\n"
+            "El análisis estático detectó que el scraper usa SKU o un identificador interno como EAN. "
+            "Elimina ese fallback. Extrae únicamente gtin/gtin8/gtin12/gtin13/gtin14 o barcode explícito "
+            "de la ficha; divide valores GTIN múltiples y valida cada candidato GS1 por separado. "
+            "Si no existe un GTIN/barcode real, devuelve None. No intentes convertir ni validar el SKU."
+        )
     if "CAT1_ES_NOMBRE_DE_PRODUCTO" in texto or "CAT2_ES_NOMBRE_DE_PRODUCTO" in texto:
         resultado += (
             "\\n\\nCORRECCIÓN DE BREADCRUMBS DE PRODUCTO:\\n"
