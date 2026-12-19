@@ -77,6 +77,8 @@ class GenerationResilienceTests(unittest.TestCase):
         self.assertFalse(es_fallo_acceso_no_reparable_en_ciclo(
             "HTML_CON_SENALES_DE_PRODUCTO; revisar mapeo del extractor"
         ))
+        feedback = construir_feedback_generacion("PRODUCT_QUALITY_REJECTED: CAT2_ES_NOMBRE_DE_PRODUCTO")
+        self.assertIn("El último elemento del BreadcrumbList", feedback)
 
     def test_http_rate_limit_is_deferred_without_consuming_generation_attempts(self):
         from core.memoria_evolutiva import registrar_fallo_generacion
