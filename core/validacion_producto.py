@@ -355,6 +355,7 @@ class RespuestaCalidadLote(BaseModel):
 def auditar_lote_semantico_gemini(
     productos: List[Dict[str, Any]],
     dominio_origen: str = "",
+    motivo: str = "auditoria_semantica",
 ) -> Tuple[bool, Dict[int, Dict[str, str]], str]:
     """Audita por Gemini un lote completo cuando se invoca explícitamente."""
     if not productos:
@@ -405,6 +406,7 @@ def auditar_lote_semantico_gemini(
             schema_cls=RespuestaCalidadLote,
             ttl_cache_seg=0,
             log_fn=lambda mensaje: print(f"[GEMINI QA LOTE] {mensaje}", flush=True),
+            motivo=motivo,
         )
         respuesta = RespuestaCalidadLote.model_validate(json.loads(texto))
     except Exception as exc:
