@@ -514,6 +514,7 @@ El contexto anterior se usa solo entre intentos de corrección del mismo ciclo; 
 - El límite `--max-productos` debe basarse en EAN únicos confirmados en SQLite (`COUNT(DISTINCT ean)`), después de commits exitosos.
 - El scraper debe distinguir altas, actualizaciones y repetidos; `INSERT OR REPLACE` por sí solo no sirve para contar altas porque también puede reemplazar una fila existente.
 - No se reduce el mínimo de 10 productos válidos para compensar duplicados o fallos de extracción.
+- El validador estático exige que `contar_productos_unicos(conn)` ejecute `COUNT(DISTINCT ean)` y que esa función se use dentro del bucle de rastreo. Si el scraper usa un contador de intentos o no aplica el helper en el límite efectivo, se rechaza antes de ejecutarlo y Gemini recibe feedback específico.
 
 #### Descubrimiento de sitemap
 
