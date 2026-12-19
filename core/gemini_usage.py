@@ -133,19 +133,31 @@ def _evento_base(nombre_variable: str, api_key: str, modelo: str, motivo: str, *
     }
 
 
+def _redact_text(value: str) -> str:
+    text = str(value or "")
+    text = re.sub(r"(?i)(AIza[0-9A-Za-z_-]{20,})", "[API_KEY_REDACTED]", text)
+    text = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._-]+", r"\1[REDACTED]", text)
+    text = re.sub(r"(?i)(api[_-]?key[=:]\s*)[A-Za-z0-9._-]{16,}", r"\1[REDACTED]", text)
+    return text
+
+
 def _append_event(event: dict[str, Any], prompt: str = "") -> None:
     carpeta = os.path.dirname(os.path.abspath(RUTA_EVENTOS))
     os.makedirs(carpeta, exist_ok=True)
     event = dict(event)
     if prompt and os.getenv("GEMINI_LOG_PROMPTS", "0").strip().lower() in {"1", "true", "yes", "si"}:
-        safe_prompt = re.sub(r"(?i)(AIza[0-9A-Za-z_-]{20,})", "[API_KEY_REDACTED]", prompt)
-        safe_prompt = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._-]+", r"\1[REDACTED]", safe_prompt)
+        safe_prompt = _redact_text(prompt)
         event["prompt_text"] = safe_prompt[:MAX_PROMPT_LOG_CHARS]
         event["prompt_truncated"] = len(safe_prompt) > MAX_PROMPT_LOG_CHARS
+    if event.get("response_text"):
+        safe_response = _redact_text(event["response_text"])
+        event["response_text"] = safe_response[:MAX_PROMPT_LOG_CHARS]
+        event["response_truncated"] = len(safe_response) > MAX_PROMPT_LOG_CHARS
+    if event.get("error"):
+        event["error"] = _redact_text(event["error"])[:1200]
     line = json.dumps(event, ensure_ascii=False, separators=(",", ":"))
     with open(RUTA_EVENTOS, "a", encoding="utf-8") as f:
         f.write(line + "\n")
-
 
 def registrar_intento(
     nombre_variable: str, api_key: str, modelo: str,
