@@ -142,8 +142,37 @@ def _nombres_destino_ast(nodo: ast.AST) -> set[str]:
     return set()
 
 
+def verificar_nombres_no_definidos(
+    src: str, filename: str = "<scraper>"
+) -> Tuple[bool, str]:
+    """Detecta referencias globales inexistentes incluso en ramas aún no ejecutadas."""
+    try:
+        import io
+        from pyflakes.api import check
+        from pyflakes.reporter import Reporter
+    except ImportError as exc:
+        return False, f"STATIC_ANALYSIS_UNAVAILABLE: {exc}"
+
+    salida = io.StringIO()
+    errores = io.StringIO()
+    reporter = Reporter(salida, errores)
+    check(src, filename, reporter)
+    diagnosticos = (salida.getvalue() + "\n" + errores.getvalue()).splitlines()
+    indefinidos = [
+        linea.strip() for linea in diagnosticos
+        if "undefined name" in linea.lower()
+    ]
+    if indefinidos:
+        return False, "UNDEFINED_NAME: " + " | ".join(indefinidos[:8])
+    return True, "OK"
+
+
 def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -> Tuple[bool, str]:
     """Exige una misma collections.deque con prioridad de muestras y paginación ejecutable."""
+    ok_nombres, msg_nombres = verificar_nombres_no_definidos(src, filename)
+    if not ok_nombres:
+        return False, msg_nombres
+
     try:
         tree = ast.parse(src, filename=filename)
     except SyntaxError as exc:

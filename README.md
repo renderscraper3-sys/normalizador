@@ -493,3 +493,10 @@ La radiografía incorpora una capa local y determinista que analiza las mismas r
 **Límites deliberados:** Scrapling se usa como parser del HTML ya obtenido; no reemplaza el cliente HTTP, el crawler ni los scrapers generados. Su modo adaptativo necesita selectores/elementos previamente guardados y no se activa automáticamente sin una base de selectores verificados por dominio. Extruct solo puede extraer formatos de datos estructurados que efectivamente estén presentes en la página. Ninguna señal de esta capa aprueba un scraper: siguen vigentes la compilación, el smoke-test y el mínimo de **10 productos válidos**.
 
 Dependencias fijadas para reproducibilidad en `requirements.txt`. La instalación no requiere pasos manuales ni configuración de navegador.
+
+
+### Análisis estático de scrapers generados
+
+Antes de ejecutar un scraper generado, el validador revisa referencias a nombres no definidos mediante Pyflakes. Esto detecta errores como llamar a `extreer_eans_texto()` cuando la función definida es `extraer_eans_texto()`, incluso si esa rama todavía no se ejecutó durante la prueba de muestra. El diagnóstico vuelve al ciclo de corrección de Gemini; el scraper no avanza a la prueba de crawling ni se aprueba por tener sintaxis válida.
+
+El control se limita a nombres no definidos (no bloquea por imports sin uso ni advertencias de estilo). Si el analizador no está disponible, la validación falla de forma segura. Se mantiene el umbral de 10 productos válidos.
