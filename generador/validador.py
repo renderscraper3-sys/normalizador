@@ -795,14 +795,14 @@ def auditar_cobertura_muestras_offline(
             candidatos = [extraidos] if isinstance(extraidos, dict) else (
                 [x for x in extraidos if isinstance(x, dict)] if isinstance(extraidos, list) else []
             )
-            eans_validos = set()
+            eans_productos_validos = set()
             for candidato in candidatos:
-                ean = validar_ean_gs1(candidato.get("ean"))
-                if ean:
-                    eans_validos.add(ean)
                 ok_item, _ = _validar_dict_producto(candidato, tienda_origen=url, dominio_origen=url)
                 fila["producto_valido"] = fila["producto_valido"] or bool(ok_item)
-            fila["ean_coincidente"] = bool(esperado and esperado in eans_validos)
+                ean = validar_ean_gs1(candidato.get("ean"))
+                if ok_item and ean:
+                    eans_productos_validos.add(ean)
+            fila["ean_coincidente"] = bool(esperado and esperado in eans_productos_validos)
             if esperado and not fila["ean_coincidente"]:
                 fila["error"] = "EAN de referencia no extraído"
             elif not fila["producto_valido"]:
@@ -906,9 +906,7 @@ def validar_scraper_en_vivo(
     if cobertura_offline["muestras"]:
         print(
             "[LAB OFFLINE] "
-            f"{cobertura_offline['con_producto_valido']}/{cobertura_offline['muestras']} "
-            f"fichas con producto válido; EAN coincidente="
-            f"{cobertura_offline['ean_coincidente']}/{cobertura_offline['muestras']}.",
+            + json.dumps(cobertura_offline, ensure_ascii=False, separators=(",", ":")),
             flush=True,
         )
 
