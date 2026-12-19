@@ -127,9 +127,8 @@ def obtener_estado_integracion_gemini() -> Dict[str, Any]:
             _ESTADO_GEMINI["retry_until_epoch"] = 0.0
 
         activos = [hasta for hasta in _COOLDOWNS.values() if hasta > ahora]
-        retry_until = max(
-            float(_ESTADO_GEMINI.get("retry_until_epoch", 0.0) or 0.0),
-            min(activos) if activos else 0.0,
+        retry_until = min(activos) if activos else float(
+            _ESTADO_GEMINI.get("retry_until_epoch", 0.0) or 0.0
         )
         return {
             "bloqueado": bool(_ESTADO_GEMINI["bloqueado"]),
@@ -465,7 +464,8 @@ def consultar_gemini_con_pool(
                     if log_fn:
                         log_fn(
                             f"[GEMINI CUOTA] {modelo} (Key #{idx_real}/{len(keys)}) "
-                            f"en pausa por {_formatear_espera(demora)}; "
+                            f"en pausa por {_formatear_espera(demora)} "
+                            f"(tipo={tipo_cuota}, reintento_estimado={reset_estimado.isoformat()}); "
                             "se intentará otra combinación disponible."
                         )
                 elif "503" in msg_err or "UNAVAILABLE" in msg_err.upper():
