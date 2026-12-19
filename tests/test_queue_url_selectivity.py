@@ -96,8 +96,8 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             self.assertEqual(queue._cantidad_urls(), 2)
             queue.popleft()
             self.assertEqual(queue._cantidad_urls(), 1)
@@ -113,7 +113,7 @@ class SelectiveUrlQueueTests(unittest.TestCase):
     def test_pending_counter_does_not_scan_the_deque(self):
         with patch.object(scraper_runner, "_HOST_SCRAPER", "store.example.com"):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
+            queue.append("https://store.example.com/category/one")
             with patch.object(
                 queue,
                 "_es_host_permitido",
@@ -127,8 +127,8 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             with patch.object(
                 queue,
                 "_es_host_permitido",
@@ -139,7 +139,7 @@ class SelectiveUrlQueueTests(unittest.TestCase):
                 list(queue),
                 [
                     "https://store.example.com/product/three",
-                    "https://store.example.com/product/one",
+                    "https://store.example.com/category/one",
                 ],
             )
             self.assertEqual(queue._cantidad_urls(), 2)
@@ -151,15 +151,15 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             patch.object(scraper_runner, "_MAX_COLA_URLS", 2),
         ):
             queue = scraper_runner._BoundedUniqueDeque()
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
             queue.append("auxiliary")
             queue.appendleft("https://store.example.com/product/three")
         self.assertEqual(
             list(queue),
             [
                 "https://store.example.com/product/three",
-                "https://store.example.com/product/one",
+                "https://store.example.com/category/one",
                 "auxiliary",
             ],
         )
@@ -226,13 +226,13 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             queue = scraper_runner._BoundedUniqueDeque()
             queue.append("https://store.example.com/categoria/a")
             queue.append("https://store.example.com/categoria/b")
-            queue.append("https://store.example.com/product/one")
-            queue.append("https://store.example.com/product/two")
+            queue.append("https://store.example.com/category/one")
+            queue.append("https://store.example.com/category/two")
         self.assertEqual(
             list(queue),
             [
-                "https://store.example.com/product/two",
-                "https://store.example.com/product/one",
+                "https://store.example.com/category/two",
+                "https://store.example.com/category/one",
             ],
         )
         summary = queue.resumen_control()
