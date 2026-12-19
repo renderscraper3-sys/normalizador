@@ -63,7 +63,7 @@ jobs:
         id: supervisor
         env:
           MODO_CLOUD: "1"
-          MAX_RUNTIME_MIN: "20"
+          MAX_RUNTIME_MIN: "26"
           MARGEN_CIERRE_SEG: "360"
           MAX_PROCESOS_SIMULTANEOS: "8"
           INTERVALO_LOGS_CMD_SEG: "30"
