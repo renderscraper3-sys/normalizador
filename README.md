@@ -552,4 +552,4 @@ Durante la radiografía se conservan temporalmente, en memoria local, hasta seis
 - El laboratorio no realiza requests adicionales, no inicia otro crawler y no consume llamadas ni tokens de Gemini.
 - El HTML crudo se mantiene en una clave interna de la radiografía que el compactador de prompts no admite. Tampoco se incluye en la medición de tamaño del prompt.
 - El resultado es diagnóstico y se muestra en los logs y en el resultado de validación. Una variación entre fichas no provoca por sí sola el rechazo del scraper: el smoke-test principal, la validación GS1, la calidad semántica, la paginación y el mínimo de **10 productos válidos** siguen siendo los gates de aprobación.
-- Las fichas no descargadas o sin EAN de referencia no se presentan como coincidencias de EAN; el reporte distingue productos válidos de EAN coincidentes.
+- Las fichas no descargadas o sin EAN de referencia no se presentan como coincidencias de EAN; el porcentaje de coincidencia usa únicamente las muestras con un EAN GS1 de referencia válido.
