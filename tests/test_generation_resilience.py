@@ -80,6 +80,15 @@ class GenerationResilienceTests(unittest.TestCase):
         feedback = construir_feedback_generacion("PRODUCT_QUALITY_REJECTED: CAT2_ES_NOMBRE_DE_PRODUCTO")
         self.assertIn("El último elemento del BreadcrumbList", feedback)
 
+    def test_missing_brand_feedback_searches_explicit_product_sources_without_inference(self):
+        feedback = construir_feedback_generacion(
+            "MISSING_BRAND: MARCA_SIN_EVIDENCIA_EXPLICITA_EN_FICHA"
+        )
+        self.assertIn("Product.brand/manufacturer", feedback)
+        self.assertIn("microdata itemprop brand/manufacturer", feedback)
+        self.assertIn("filas de especificaciones", feedback)
+        self.assertIn("No infieras marca desde el título", feedback)
+
     def test_sku_source_static_rejection_has_specific_repair_feedback(self):
         feedback = construir_feedback_generacion(
             "EAN_SOURCE_USES_SKU: el extractor usa SKU como fallback"
