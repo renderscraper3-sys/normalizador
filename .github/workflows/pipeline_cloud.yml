@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pipeline-no-vtex-cloud-v2
+  group: gemini-cloud-shared-v1
   cancel-in-progress: false
 
 jobs:
@@ -30,11 +30,19 @@ jobs:
             scrapers_generados/datos_*.db
             scrapers_generados/datos_*.db-wal
             scrapers_generados/datos_*.db-journal
-            scrapers_generados/gemini_cooldowns.json
-            scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
           restore-keys: |
             scrapers-db-
+
+      - name: Restaurar estado persistente de Gemini (cuotas y consumo diario)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: gemini-state-${{ github.run_id }}
+          restore-keys: |
+            gemini-state-
 
       - name: Configurar Python 3.11
         uses: actions/setup-python@v5
@@ -178,6 +186,15 @@ jobs:
             scrapers_generados/gemini_cooldowns.json
             scrapers_generados/gemini_usage_daily.json
           key: scrapers-db-${{ github.run_id }}
+
+      - name: Guardar estado Gemini aunque el supervisor falle o se cancele
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            scrapers_generados/gemini_cooldowns.json
+            scrapers_generados/gemini_usage_daily.json
+          key: gemini-state-${{ github.run_id }}
 
       - name: Disparar el siguiente workflow cloud
         if: always() && steps.supervisor.outcome != 'cancelled' && steps.continuidad.outputs.dispatch_next == 'true'
