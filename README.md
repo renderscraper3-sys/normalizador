@@ -115,8 +115,8 @@ Este mecanismo reutiliza archivos de la misma prueba, no agrega proveedores, dep
 
 - `generador/triaje.py`: prioriza tiendas elegibles y mantiene historial de fallos.
 - `generador/radiografia.py`: descarga muestras y extrae señales estructurales.
-- `generador/sintetizador.py`: arma el prompt, incorpora memoria y llama a `core/gemini_pool.py`.
-- `generador/validador.py`: compila, ejecuta y valida el scraper.
+- `generador/sintetizador.py`: arma el prompt, incorpora memoria y llama a `core/gemini_pool.py`. La radiografía enviada a Gemini se compacta mediante una lista explícita de campos: conserva EAN esperado, JSON-LD Product, marca, breadcrumbs de ficha, atributos, nodos candidatos, señales de Scrapling/Extruct, huella de infraestructura y sitemaps; limita muestras y longitudes y excluye HTML crudo redundante. Cada generación registra caracteres originales/compactados y porcentaje de reducción para medir el ahorro real sin inferir tokens no informados por Google.
+- `generador/validador.py`: compila, ejecuta y valida el scraper. Antes de promover, el laboratorio offline reutiliza HTML/snapshots ya capturados y ejecuta el extractor contra esas fichas sin nuevas peticiones de red; comprueba GS1, calidad semántica y coincidencia del EAN de referencia. Esta prueba es diagnóstica y no sustituye el smoke-test de ejecución ni el umbral de 10 productos válidos para aprobar el scraper.
 - `generar_scrapers_no_vtex.py`: conserva pendientes cuando la API está temporalmente indisponible; no debería poner tiendas en cuarentena por un cooldown global.
 
 ### Contrato mínimo de un scraper
