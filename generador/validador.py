@@ -259,6 +259,9 @@ def verificar_fuente_ean_segura(src: str, filename: str = "<scraper>") -> Tuple[
 
 def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -> Tuple[bool, str]:
     """Exige una misma collections.deque con prioridad de muestras y paginación ejecutable."""
+    ok_fuente_ean, msg_fuente_ean = verificar_fuente_ean_segura(src, filename)
+    if not ok_fuente_ean:
+        return False, msg_fuente_ean
     ok_nombres, msg_nombres = verificar_nombres_no_definidos(src, filename)
     if not ok_nombres:
         return False, msg_nombres
@@ -946,11 +949,6 @@ def validar_scraper_en_vivo(
             codigo_scraper = f.read()
     except OSError as exc:
         return False, f"No se pudo leer scraper para auditar el límite de productos: {exc}", [], "", 0
-    ok_fuente_ean, msg_fuente_ean = verificar_fuente_ean_segura(
-        codigo_scraper, filename=ruta_py
-    )
-    if not ok_fuente_ean:
-        return False, msg_fuente_ean, [], "", 0
     ok_contador, msg_contador = verificar_contador_productos_unicos(
         codigo_scraper, filename=ruta_py
     )
