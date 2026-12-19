@@ -106,3 +106,36 @@ def reencolar_activos_al_final(
         if str(d) and str(d) not in activos_set
     ]
     return list(dict.fromkeys(pendientes + activos_unicos))
+
+
+def continuacion_elegible(estado: Any, ahora: float | None = None) -> bool:
+    """Indica si el manifiesto permite despachar otra ventana cloud.
+
+    Un retry_after_epoch futuro bloquea la continuación. Los manifiestos legacy
+    que solo contienen retry_after_seconds positivo se bloquean de forma
+    conservadora y requieren un dispatch manual, porque ese contador puede estar
+    desactualizado al restaurarse desde un artifact/cache.
+    """
+    if not isinstance(estado, dict):
+        return False
+    try:
+        pendientes = max(0, int(estado.get("pendientes", 0) or 0))
+    except (TypeError, ValueError):
+        return False
+    if estado.get("continuar") is not True or pendientes <= 0:
+        return False
+    instante = time.time() if ahora is None else float(ahora)
+    retry_epoch = estado.get("retry_after_epoch")
+    if retry_epoch not in (None, "", 0, 0.0):
+        try:
+            if float(retry_epoch) > instante:
+                return False
+        except (TypeError, ValueError):
+            return False
+    elif estado.get("retry_after_seconds"):
+        try:
+            if float(estado.get("retry_after_seconds") or 0) > 0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
