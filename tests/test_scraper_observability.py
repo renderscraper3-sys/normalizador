@@ -257,13 +257,13 @@ class ScraperObservabilityTests(unittest.TestCase):
             scraper = os.path.join(tmp, "scraper_store.py")
             with open(scraper, "w", encoding="utf-8") as f:
                 f.write(
-                    "import xml.etree.ElementTree as ET\\n"
-                    "def extraer_sitemaps_o_links(xml, base_netloc):\\n"
-                    "    root = ET.fromstring(xml)\\n"
+                    "import xml.etree.ElementTree as ET\n"
+                    "def extraer_sitemaps_o_links(xml, base_netloc):\n"
+                    "    root = ET.fromstring(xml)\n"
                     "    return [node.text.strip() for node in root.iter() "
-                    "if node.tag.rsplit('}', 1)[-1] == 'loc' and node.text]\\n"
-                    "def main():\\n"
-                    "    return extraer_sitemaps_o_links('<sitemapindex/>', 'www.store.example.com.ar')\\n"
+                    "if node.tag.rsplit('}', 1)[-1] == 'loc' and node.text]\n"
+                    "def main():\n"
+                    "    return extraer_sitemaps_o_links('<sitemapindex/>', 'www.store.example.com.ar')\n"
                 )
             evidencia = [{
                 "url": "https://www.store.example.com.ar/sitemap.xml",
