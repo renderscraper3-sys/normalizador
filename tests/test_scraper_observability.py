@@ -73,7 +73,7 @@ class ScraperObservabilityTests(unittest.TestCase):
         }
         self.assertEqual(evaluar_rendimiento_intento(estado)["anomalia"], "SCRAPER_EXIT_ERROR")
 
-    def test_visited_history_reset_preserves_existing_products(self):
+    def test_visited_history_is_preserved_between_runs_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = os.path.join(tmp, "datos_store.db")
             conn = sqlite3.connect(db)
@@ -87,15 +87,17 @@ class ScraperObservabilityTests(unittest.TestCase):
             conn.commit()
             conn.close()
 
-            eliminadas = reiniciar_historial_urls_para_corrida(db)
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("SCRAPER_REVISITAR_URLS", None)
+                eliminadas = reiniciar_historial_urls_para_corrida(db)
 
             conn = sqlite3.connect(db)
             productos = conn.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
             visitadas = conn.execute("SELECT COUNT(*) FROM urls_visitadas").fetchone()[0]
             conn.close()
-            self.assertEqual(eliminadas, 2)
+            self.assertEqual(eliminadas, 0)
             self.assertEqual(productos, 1)
-            self.assertEqual(visitadas, 0)
+            self.assertEqual(visitadas, 2)
 
     def test_html_evidence_loader_reads_saved_product_page(self):
         with tempfile.TemporaryDirectory() as tmp:
