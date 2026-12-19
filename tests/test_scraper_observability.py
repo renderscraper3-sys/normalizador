@@ -390,6 +390,49 @@ class ScraperObservabilityTests(unittest.TestCase):
             self.assertEqual(estado["cola_control"]["pendientes_totales"], 3)
             self.assertEqual(estado["cola_control"]["descartadas_por_limite"], 1)
 
+    def test_empty_and_non_url_deques_are_not_misclassified_as_each_other(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scraper = Path(tmp) / "scraper_test.py"
+            scraper.write_text(
+                "from collections import deque\\n"
+                "cola_vacia = deque()\\n"
+                "cola_mixta_no_url = deque([1, 2])\\n",
+                encoding="utf-8",
+            )
+            telemetry = Path(tmp) / "telemetria"
+            db = Path(tmp) / "datos.db"
+            env = {
+                "SCRAPER_DOMAIN": "store.example.com.ar",
+                "SCRAPER_ATTEMPT_ID": "test-empty-deques",
+                "SCRAPER_RUN_ID": "unit-test",
+                "SCRAPER_TELEMETRY_DIR": str(telemetry),
+                "SCRAPER_DB_PATH": str(db),
+            }
+            with (
+                patch.dict(os.environ, env),
+                patch.object(scraper_runner.sys, "argv", ["scraper_runner.py", str(scraper)]),
+            ):
+                self.assertEqual(scraper_runner.main(), 0)
+            estado = json.loads((telemetry / "estado.json").read_text(encoding="utf-8"))
+            resumen = estado["cola_control"]
+            self.assertEqual(resumen["deques_observados"], 2)
+            self.assertEqual(resumen["deques_vacias"], 1)
+            self.assertEqual(resumen["deques_no_url"], 1)
+            self.assertEqual(resumen["elementos_no_url_observados"], 2)
+
+    def test_sitemap_xml_summary_supports_namespaced_loc_elements(self):
+        xml = (
+            '<s:sitemapindex xmlns:s="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            '<s:sitemap><s:loc>https://shop.example/sitemap-products.xml</s:loc></s:sitemap>'
+            '<s:sitemap><s:loc>https://shop.example/sitemap-categories.xml.gz</s:loc></sitemap>'
+            '</s:sitemapindex>'
+        )
+        resumen = scraper_runner._resumir_xml_sitemap(xml)
+        self.assertEqual(resumen["sitemap_type"], "sitemapindex")
+        self.assertEqual(resumen["sitemap_loc_count"], 2)
+        self.assertEqual(resumen["sitemap_child_count"], 2)
+        self.assertEqual(resumen["sitemap_loc_samples"][0], "https://shop.example/sitemap-products.xml")
+
     def test_runner_only_instruments_deques_imported_by_generated_scraper(self):
         with tempfile.TemporaryDirectory() as tmp:
             helper = Path(tmp) / "dependency_queue_probe.py"
