@@ -372,7 +372,10 @@ def probar_descubrimiento_sitemap_con_evidencia(
     errores = []
     try:
         # Los helpers deben ser puros: bloquear requests para garantizar una prueba offline.
-        with patch("requests.sessions.Session.request", side_effect=RuntimeError("red deshabilitada en smoke-test")):
+        with (
+            patch("requests.sessions.Session.request", side_effect=RuntimeError("red deshabilitada en smoke-test")),
+            patch("urllib.request.urlopen", side_effect=RuntimeError("red deshabilitada en smoke-test")),
+        ):
             for muestra in candidatas[:2]:
                 base_netloc = urlsplit(str(muestra["url"])).netloc
                 try:
