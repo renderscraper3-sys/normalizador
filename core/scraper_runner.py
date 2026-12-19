@@ -38,6 +38,9 @@ CONTADORES = {
     "http_5xx": 0,
     "exceptions": 0,
     "html_responses": 0,
+    "xml_responses": 0,
+    "sitemap_responses": 0,
+    "sitemap_locations": 0,
     "snapshots": 0,
     "product_candidates": 0,
 }
@@ -199,6 +202,34 @@ def _extraer_resumen_html(html: str) -> Dict[str, Any]:
     }
 
 
+def _resumir_xml_sitemap(contenido: str) -> Dict[str, Any]:
+    """Resume sitemaps XML con o sin prefijo de namespace."""
+    texto = str(contenido or "")
+    raiz = re.search(
+        r"<(?:[A-Za-z_][\w.-]*:)?(sitemapindex|urlset)\b",
+        texto[:12000],
+        flags=re.IGNORECASE,
+    )
+    tipo = raiz.group(1).lower() if raiz else "xml_desconocido"
+    locs = re.findall(
+        r"<(?:[A-Za-z_][\w.-]*:)?loc\b[^>]*>\s*([^<]+?)\s*</(?:[A-Za-z_][\w.-]*:)?loc\s*>",
+        texto,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    valores = [re.sub(r"\s+", "", valor)[:500] for valor in locs if valor.strip()]
+    hijos = [
+        valor for valor in valores
+        if re.search(r"(?:\.xml(?:\.gz)?(?:$|[?#])|sitemap)", valor, re.IGNORECASE)
+    ]
+    return {
+        "sitemap_type": tipo,
+        "sitemap_loc_count": len(valores),
+        "sitemap_child_count": len(hijos) if tipo == "sitemapindex" else 0,
+        "sitemap_url_count": len(valores) if tipo == "urlset" else 0,
+        "sitemap_loc_samples": valores[:8],
+    }
+
+
 def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -> None:
     try:
         status = int(response.status_code)
@@ -206,12 +237,30 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
         content_type = str(headers.get("Content-Type") or "")[:120]
         body = response.content or b""
         bytes_n = len(body)
+        path = urlsplit(str(url)).path.lower()
         html = ""
+        xml_text = ""
         if "html" in content_type.lower() or body[:300].lower().find(b"<html") >= 0:
             try:
                 html = response.text or ""
             except Exception:
                 html = body[:_MAX_HTML_CHARS].decode("utf-8", errors="replace")
+        elif (
+            "xml" in content_type.lower()
+            or path.endswith((".xml", ".xml.gz"))
+            or re.search(rb"<(?:[A-Za-z_][\w.-]*:)?(?:sitemapindex|urlset)\b", body[:12000], re.I)
+        ):
+            try:
+                xml_text = response.text or ""
+            except Exception:
+                xml_text = body[:_MAX_HTML_CHARS].decode("utf-8", errors="replace")
+            if path.endswith(".gz") or "gzip" in content_type.lower():
+                try:
+                    import gzip
+                    xml_text = gzip.decompress(body).decode("utf-8", errors="replace")
+                except (OSError, EOFError):
+                    pass
+
         if status < 300:
             CONTADORES["http_2xx"] += 1
         elif status < 400:
@@ -222,7 +271,19 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
             CONTADORES["http_5xx"] += 1
 
         meta = _extraer_resumen_html(html) if html else {}
-        path = urlsplit(str(url)).path.lower()
+        sitemap_meta = _resumir_xml_sitemap(xml_text) if xml_text else {}
+        es_sitemap = bool(
+            xml_text and (
+                "sitemap" in path
+                or sitemap_meta.get("sitemap_type") in {"sitemapindex", "urlset"}
+            )
+        )
+        if xml_text:
+            CONTADORES["xml_responses"] += 1
+        if es_sitemap:
+            CONTADORES["sitemap_responses"] += 1
+            CONTADORES["sitemap_locations"] += int(sitemap_meta.get("sitemap_loc_count") or 0)
+
         parece_producto_url = bool(re.search(
             r"/(?:producto|product|articulo|item|p)/|/(?:producto|product|articulo)-",
             path,
@@ -243,7 +304,7 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
                 candidata and CONTADORES["product_candidates"] < 6
             ) or (
                 not candidata and status >= 400 and sum(
-                    1 for s in ESTADO.get("snapshots", []) if s.get("http_status", 200) >= 400
+                    1 for item in ESTADO.get("snapshots", []) if item.get("http_status", 200) >= 400
                 ) < 2
             ) or (
                 not candidata and CONTADORES["snapshots"] < 2
@@ -258,6 +319,7 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
                     CONTADORES["product_candidates"] += 1
                 ESTADO.setdefault("snapshots", []).append({
                     "file": snapshot_file,
+                    "snapshot_kind": "html",
                     "url": limpiar_url_para_log(url),
                     "http_status": status,
                     "content_type": content_type,
@@ -267,6 +329,28 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
                     "title": meta.get("title", ""),
                     "h1": meta.get("h1", ""),
                     "ean_like_values": int(meta.get("ean_like_values", 0)),
+                })
+        elif es_sitemap and _DIR is not None:
+            sitemap_snapshots = sum(
+                1 for item in ESTADO.get("snapshots", [])
+                if item.get("snapshot_kind") == "sitemap"
+            )
+            if sitemap_snapshots < 2 and CONTADORES["snapshots"] < _MAX_SNAPSHOTS:
+                indice = CONTADORES["snapshots"] + 1
+                digest = hashlib.sha1((str(url) + xml_text[:400]).encode("utf-8", errors="ignore")).hexdigest()[:10]
+                snapshot_file = f"sitemap_{indice:02d}_{digest}.xml"
+                (_DIR / snapshot_file).write_text(xml_text[:_MAX_HTML_CHARS], encoding="utf-8")
+                CONTADORES["snapshots"] += 1
+                ESTADO.setdefault("snapshots", []).append({
+                    "file": snapshot_file,
+                    "snapshot_kind": "sitemap",
+                    "url": limpiar_url_para_log(url),
+                    "http_status": status,
+                    "content_type": content_type,
+                    "product_candidate": False,
+                    "product_jsonld": 0,
+                    "html_chars": 0,
+                    **sitemap_meta,
                 })
 
         ESTADO["http"] = dict(CONTADORES)
@@ -289,6 +373,7 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
             "h1": meta.get("h1", ""),
             "product_jsonld": int(meta.get("product_jsonld", 0)),
             "product_candidate": candidata,
+            **sitemap_meta,
         })
     except Exception as exc:
         _escribir_evento({
@@ -297,7 +382,6 @@ def _capturar_respuesta(method: str, url: str, response: Any, elapsed_ms: int) -
             "url": limpiar_url_para_log(url),
             "telemetry_error": f"{type(exc).__name__}: {str(exc)[:180]}",
         })
-
 
 def _instalar_interceptor_requests() -> bool:
     global _ORIGINAL_REQUEST
@@ -361,7 +445,8 @@ def _finalizar(exit_code: int, status: str, error: str = "") -> None:
         f"HTTP={CONTADORES['requests']} | 2xx={CONTADORES['http_2xx']} | "
         f"4xx={CONTADORES['http_4xx']} | 5xx={CONTADORES['http_5xx']} | "
         f"excepciones={CONTADORES['exceptions']} | HTML={CONTADORES['html_responses']} | "
-        f"muestras_HTML={CONTADORES['snapshots']} | "
+        f"XML={CONTADORES['xml_responses']} | sitemaps={CONTADORES['sitemap_responses']} "
+        f"(loc={CONTADORES['sitemap_locations']}) | muestras={CONTADORES['snapshots']} | "
         f"productos_delta={ESTADO.get('productos_delta')} | urls_delta={ESTADO.get('urls_delta')}",
         flush=True,
     )
@@ -383,6 +468,8 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         self._descartadas = 0
         self._externas_bloqueadas = 0
         self._aceptadas = 0
+        self._elementos_no_url_observados = 0
+        self._items_observados = 0
         self._limite_unicas = _MAX_URLS_UNICAS_COLA
         self._modo_urls = False
         self._urls_pendientes = 0
@@ -452,7 +539,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         return repr(item)
 
     def append(self, item):
+        self._items_observados += 1
         if not _extraer_url_cola(item):
+            self._elementos_no_url_observados += 1
             super().append(item)
             return
         if not self._puede_encolar(item):
@@ -471,7 +560,9 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
         _registrar_evento_cola("enqueued", item, "append", queue_id=id(self), pending=self._cantidad_urls(), limit=self._limite_scraper)
 
     def appendleft(self, item):
+        self._items_observados += 1
         if not _extraer_url_cola(item):
+            self._elementos_no_url_observados += 1
             super().appendleft(item)
             return
         if not self._puede_encolar(item):
@@ -539,6 +630,8 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
             "es_cola_urls": self._modo_urls,
             "pendientes": self._cantidad_urls(),
             "elementos_no_url": len(self) - self._cantidad_urls(),
+            "elementos_no_url_observados": self._elementos_no_url_observados,
+            "items_observados": self._items_observados,
             "limite": self._limite_scraper,
             "urls_unicas_vistas": len(self._claves_vistas),
             "limite_urls_unicas": self._limite_unicas,
@@ -552,14 +645,24 @@ class _BoundedUniqueDeque(_DEQUE_ORIGINAL):
 def _resumen_control_colas():
     resumenes = [cola.resumen_control() for cola in _COLAS_ACOTADAS]
     colas_url = [x for x in resumenes if x["es_cola_urls"]]
+    deques_vacias = [
+        x for x in resumenes
+        if not x["es_cola_urls"] and int(x.get("items_observados") or 0) == 0
+    ]
+    deques_no_url = [
+        x for x in resumenes
+        if not x["es_cola_urls"] and int(x.get("elementos_no_url_observados") or 0) > 0
+    ]
     return {
         "deques_observados": len(resumenes),
         "colas_creadas": len(colas_url),
-        "deques_no_url": len(resumenes) - len(colas_url),
+        "deques_no_url": len(deques_no_url),
+        "deques_vacias": len(deques_vacias),
         "limite_por_cola": _MAX_COLA_URLS,
         "limite_urls_unicas_por_cola": _MAX_URLS_UNICAS_COLA,
         "pendientes_totales": sum(x["pendientes"] for x in colas_url),
         "elementos_no_url": sum(x["elementos_no_url"] for x in resumenes),
+        "elementos_no_url_observados": sum(x.get("elementos_no_url_observados", 0) for x in resumenes),
         "duplicadas_bloqueadas": sum(x["duplicadas_bloqueadas"] for x in colas_url),
         "descartadas_por_limite": sum(x["descartadas_por_limite"] for x in colas_url),
         "externas_bloqueadas": sum(x["externas_bloqueadas"] for x in colas_url),
