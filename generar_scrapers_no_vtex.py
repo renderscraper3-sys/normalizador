@@ -261,7 +261,9 @@ def main() -> None:
         if retest_parche:
             print("  -> Re-testeando scraper parcheado por Guardián...", flush=True)
             ok, msg, muestras_db, logs_run, duracion_ok = validar_scraper_en_vivo(
-                ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"), contexto_respuesta=radiografia
+                ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"),
+                contexto_respuesta=radiografia,
+                muestras_html_offline=radiografia.get("_muestras_html_offline")
             )
         else:
             ok, msg, muestras_db, logs_run = False, "", [], ""
@@ -345,7 +347,9 @@ def main() -> None:
 
                 print(f"  -> Validando >= {MIN_PRODUCTOS_VALIDACION} productos + paginación...", flush=True)
                 ok, msg, muestras_db, logs_run, duracion_ok = validar_scraper_en_vivo(
-                    ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"), contexto_respuesta=radiografia
+                    ruta_scraper, slug, url_muestra, html_muestra, radiografia.get("ean_esperado_muestra_1"),
+                contexto_respuesta=radiografia,
+                muestras_html_offline=radiografia.get("_muestras_html_offline")
                 )
                 if ok:
                     print(f"     [VALIDADO] {msg}", flush=True)
