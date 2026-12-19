@@ -433,11 +433,24 @@ def consultar_gemini_con_pool(
                     nombre_variable, api_key, modelo, motivo=motivo,
                     prompt=prompt, attempt=intentos_red, max_attempts=max_intentos,
                 )
+                if log_fn:
+                    log_fn(
+                        f"[GEMINI REQUEST] variable={nombre_variable} "
+                        f"key_fp={huella_api_key(api_key)} project={proyecto} "
+                        f"model={modelo} prompt_chars={len(prompt)} "
+                        f"prompt_sha256={prompt_sha256} motivo={motivo}"
+                    )
                 texto = _llamar_sync(
                     api_key, modelo, prompt, schema_cls, proyecto,
                     nombre_variable=nombre_variable, motivo=motivo,
                     inicio=inicio_llamada,
                 )
+                if log_fn:
+                    log_fn(
+                        f"[GEMINI RESULT] status=success variable={nombre_variable} "
+                        f"key_fp={huella_api_key(api_key)} project={proyecto} model={modelo} "
+                        f"response_chars={len(texto)} elapsed_ms={int((time.perf_counter() - inicio_llamada) * 1000)}"
+                    )
 
                 etiqueta = f"{modelo} (Key #{idx_real}/{len(keys)})"
                 with _LOCK_POOL:
