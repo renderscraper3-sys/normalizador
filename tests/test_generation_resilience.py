@@ -6,6 +6,7 @@ from core.generation_resilience import (
     construir_feedback_generacion,
     cargar_contexto_reparacion_persistida,
     es_error_gemini_transitorio,
+    es_fallo_acceso_no_reparable_en_ciclo,
 )
 from generador.validador import (
     auditar_cobertura_muestras_offline,
