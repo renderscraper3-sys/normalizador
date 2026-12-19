@@ -4,6 +4,7 @@ from pathlib import Path
 
 from core.generation_resilience import (
     construir_feedback_generacion,
+    cargar_contexto_reparacion_persistida,
     es_error_gemini_transitorio,
 )
 from generador.validador import (
@@ -13,6 +14,49 @@ from generador.validador import (
 
 
 class GenerationResilienceTests(unittest.TestCase):
+
+    def test_persisted_failed_candidate_and_feedback_are_reused_only_for_same_domain(self):
+        codigo = "def extraer_producto(url, html):\\n    return None\\n" + ("# scraper\\n" * 20)
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp, "scraper_shop.py")
+            ruta.write_text(codigo, encoding="utf-8")
+            progreso = {
+                "generacion_fallida": {
+                    "shop.example": {
+                        "intentos": 1,
+                        "ultimo_error": (
+                            "Solo 0/10 válidos. HTML_CON_SENALES_DE_PRODUCTO "
+                            "DIAGNOSTICO_AUTOMATICO={\\"hipotesis_no_concluyente\\":\\"HTML_CON_SENALES_DE_PRODUCTO\\"}"
+                        ),
+                    }
+                }
+            }
+            recuperado, feedback = cargar_contexto_reparacion_persistida(
+                progreso, "www.shop.example", str(ruta)
+            )
+            otro_codigo, otro_feedback = cargar_contexto_reparacion_persistida(
+                progreso, "other.example", str(ruta)
+            )
+
+        self.assertEqual(recuperado, codigo)
+        self.assertIn("Preserva la cola, sitemap y paginación", feedback)
+        self.assertEqual(otro_codigo, "")
+        self.assertEqual(otro_feedback, "")
+
+    def test_persisted_repair_feedback_survives_when_candidate_file_is_missing(self):
+        progreso = {
+            "generacion_fallida": {
+                "shop.example": {
+                    "ultimo_error": "NO_PRIORITY_QUEUE: falta cola de descubrimiento"
+                }
+            }
+        }
+        codigo, feedback = cargar_contexto_reparacion_persistida(
+            progreso, "shop.example", "/ruta/inexistente/scraper.py"
+        )
+        self.assertEqual(codigo, "")
+        self.assertIn("cola_urls.appendleft(url_muestra)", feedback)
+
     def test_gemini_cooldown_and_rate_limits_are_transient(self):
         for error in (
             "GEMINI_COOLDOWN_ACTIVO: all key/model pairs paused",

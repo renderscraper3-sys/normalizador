@@ -17,6 +17,7 @@ from core.memoria_evolutiva import (
 from core.gemini_pool import obtener_estado_integracion_gemini
 from core.generation_resilience import (
     construir_feedback_generacion,
+    cargar_contexto_reparacion_persistida,
     es_error_gemini_transitorio,
 )
 from core.pipeline_continuation import escribir_estado_continuacion
@@ -220,9 +221,18 @@ def main() -> None:
             )
         else:
             ok, msg, muestras_db, logs_run = False, "", [], ""
-            # La primera generación parte de cero; cada corrección reutiliza el último
-            # código completo generado en este mismo ciclo para evitar regresiones.
-            codigo_anterior = ""
+            # Si este dominio falló en un workflow anterior, recuperar su último
+            # candidato y diagnóstico. Si no hay código restaurado, al menos se conserva
+            # el feedback persistido para no volver a empezar a ciegas.
+            codigo_anterior, feedback_persistido = cargar_contexto_reparacion_persistida(
+                progreso, dom, ruta_scraper
+            )
+            if feedback_persistido:
+                print(
+                    "  -> [REPARACIÓN CONTINUA] Se recuperó el diagnóstico del workflow anterior "
+                    f"| código_base={'presente' if codigo_anterior else 'no disponible'}.",
+                    flush=True,
+                )
             for intento in range(1, MAX_INTENTOS_INTERNOS + 1):
                 if debe_iniciar_cierre_limpio():
                     restantes = len(pendientes) - idx + 1
@@ -233,7 +243,12 @@ def main() -> None:
                     return
 
                 intentos_usados = intento
-                feedback = "" if intento == 1 else construir_feedback_generacion(msg, logs_run)
+                feedback = (
+                    feedback_persistido
+                    if intento == 1 and feedback_persistido
+                    else "" if intento == 1
+                    else construir_feedback_generacion(msg, logs_run)
+                )
                 print(f"  -> Generando scraper (intento {intento}/{MAX_INTENTOS_INTERNOS})...", flush=True)
 
                 try:
