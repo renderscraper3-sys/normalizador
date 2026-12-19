@@ -540,14 +540,14 @@ def bucle_supervisor_worker() -> None:
             if debe_iniciar_cierre_limpio():
                 registrar_log(
                     "[GUARDIÁN] Deadline alcanzado: solicitando cierre cooperativo del worker "
-                    "(hasta 110s para guardar estado y terminar una validación en curso)."
+                    "(hasta 180s para guardar estado y terminar operaciones acotadas en curso)."
                 )
                 proc.terminate()  # SIGTERM: el worker lo convierte en una solicitud cooperativa.
                 try:
-                    proc.wait(timeout=110)
+                    proc.wait(timeout=180)
                 except subprocess.TimeoutExpired:
                     registrar_log(
-                        "[GUARDIÁN] El worker no confirmó el cierre cooperativo en 110s; "
+                        "[GUARDIÁN] El worker no confirmó el cierre cooperativo en 180s; "
                         "se fuerza su detención para proteger el cierre global."
                     )
                     proc.kill()
