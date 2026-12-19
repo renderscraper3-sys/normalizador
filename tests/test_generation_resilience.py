@@ -80,6 +80,20 @@ class GenerationResilienceTests(unittest.TestCase):
         feedback = construir_feedback_generacion("PRODUCT_QUALITY_REJECTED: CAT2_ES_NOMBRE_DE_PRODUCTO")
         self.assertIn("El último elemento del BreadcrumbList", feedback)
 
+    def test_category_repair_feedback_merges_sources_and_preserves_hierarchy(self):
+        feedback = construir_feedback_generacion(
+            "PRODUCT_QUALITY_REJECTED: BAD_CATEGORY; cat1/cat2 no coinciden con Product.category"
+        )
+        self.assertIn("cat1=A, cat2=B", feedback)
+        self.assertIn("combina la evidencia antes de deduplicar", feedback)
+        self.assertIn("JSON-LD Product/BreadcrumbList", feedback)
+
+        qa_feedback = construir_feedback_generacion(
+            "GEMINI_QA_RECHAZÓ_MUESTRA: BAD_CATEGORY; revisión de jerarquía"
+        )
+        self.assertIn("separa sus niveles inmediatos", qa_feedback)
+        self.assertIn("fallback JS incompleto", qa_feedback)
+
     def test_ean_repair_feedback_handles_multi_value_gtin_without_sku_fallback(self):
         feedback = construir_feedback_generacion(
             "EAN_NOT_FOUND: PRODUCT_QUALITY_REJECTED; EAN de referencia presente en JSON-LD"
