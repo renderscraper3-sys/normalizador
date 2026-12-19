@@ -812,10 +812,13 @@ def auditar_cobertura_muestras_offline(
         resultados.append(fila)
     total = len(resultados)
     con_producto = sum(bool(x["producto_valido"]) for x in resultados)
+    con_referencia = sum(bool(x["ean_esperado"]) for x in resultados)
     con_ean = sum(bool(x["ean_coincidente"]) for x in resultados)
     return {"muestras": total, "con_producto_valido": con_producto,
-            "ean_coincidente": con_ean,
             "cobertura_pct": round(con_producto * 100 / total, 1) if total else None,
+            "muestras_con_ean_referencia": con_referencia,
+            "ean_coincidente": con_ean,
+            "ean_coincidente_pct": round(con_ean * 100 / con_referencia, 1) if con_referencia else None,
             "resultados": resultados}
 
 
