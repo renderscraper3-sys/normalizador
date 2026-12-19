@@ -267,14 +267,23 @@ def _registrar_uso(
         "gemini",
         {"llamadas": 1, "tokens_in": tokens_in, "tokens_out": tokens_out},
     )
-    registrar_exito(
-        proyecto, modelo, tokens_in, tokens_out,
-        nombre_variable=nombre_variable, api_key=api_key, elapsed_ms=elapsed_ms,
-        motivo=motivo, prompt_chars=len(prompt),
-        prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-        response_chars=len(texto),
-        response_text=texto,
-    )
+    try:
+        registrar_exito(
+            proyecto, modelo, tokens_in, tokens_out,
+            nombre_variable=nombre_variable, api_key=api_key, elapsed_ms=elapsed_ms,
+            motivo=motivo, prompt_chars=len(prompt),
+            prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+            response_chars=len(texto),
+            response_text=texto,
+        )
+    except Exception as telemetry_error:
+        # La respuesta ya fue exitosa: un fallo al escribir el ledger nunca
+        # debe convertirla en error de generación y provocar otra llamada.
+        print(
+            f"[GEMINI TELEMETRIA ERROR] No se pudo persistir el éxito "
+            f"({nombre_variable}/{modelo}): {telemetry_error}",
+            flush=True,
+        )
 
 
 def _llamar_sync(
@@ -473,12 +482,15 @@ def consultar_gemini_con_pool(
                 ultimo_error = TimeoutError(
                     f"Timeout HTTP en {modelo}: {str(err)[:160]}"
                 )
-                registrar_error(
-                    proyecto, modelo, nombre_variable, api_key, status="timeout",
-                    elapsed_ms=int((time.perf_counter() - inicio_llamada) * 1000),
-                    motivo=motivo, error=str(err), prompt_chars=len(prompt),
-                    prompt_sha256=prompt_sha256,
-                )
+                try:
+                    registrar_error(
+                        proyecto, modelo, nombre_variable, api_key, status="timeout",
+                        elapsed_ms=int((time.perf_counter() - inicio_llamada) * 1000),
+                        motivo=motivo, error=str(err), prompt_chars=len(prompt),
+                        prompt_sha256=prompt_sha256,
+                    )
+                except Exception as telemetry_error:
+                    print(f"[GEMINI TELEMETRIA ERROR] {telemetry_error}", flush=True)
                 if log_fn:
                     log_fn(
                         f"[GEMINI POOL] Timeout en {modelo} (Key #{idx_real}); "
@@ -491,12 +503,15 @@ def consultar_gemini_con_pool(
                 elapsed_ms = int((time.perf_counter() - inicio_llamada) * 1000)
                 if "429" in msg_err or "RESOURCE_EXHAUSTED" in msg_err.upper():
                     demora, tipo_cuota, reset_estimado = calcular_cooldown_429(msg_err)
-                    registrar_429(
-                        proyecto, modelo, nombre_variable, api_key,
-                        retry_after_seconds=demora, elapsed_ms=elapsed_ms,
-                        motivo=motivo, error=msg_err, prompt_chars=len(prompt),
-                        prompt_sha256=prompt_sha256, quota_type=tipo_cuota,
-                    )
+                    try:
+                        registrar_429(
+                            proyecto, modelo, nombre_variable, api_key,
+                            retry_after_seconds=demora, elapsed_ms=elapsed_ms,
+                            motivo=motivo, error=msg_err, prompt_chars=len(prompt),
+                            prompt_sha256=prompt_sha256, quota_type=tipo_cuota,
+                        )
+                    except Exception as telemetry_error:
+                        print(f"[GEMINI TELEMETRIA ERROR] {telemetry_error}", flush=True)
                     hasta = _registrar_cooldown(api_key, modelo, demora, nombre_variable)
                     cooldowns_vistos.append(hasta)
                     if log_fn:
@@ -513,11 +528,14 @@ def consultar_gemini_con_pool(
                         (f"http_{code}" for code in ("503", "500", "502", "504", "529", "408") if code in msg_err),
                         "transient_server_error",
                     )
-                    registrar_error(
-                        proyecto, modelo, nombre_variable, api_key, status=status_http,
-                        elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
-                        prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
-                    )
+                    try:
+                        registrar_error(
+                            proyecto, modelo, nombre_variable, api_key, status=status_http,
+                            elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
+                            prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
+                        )
+                    except Exception as telemetry_error:
+                        print(f"[GEMINI TELEMETRIA ERROR] {telemetry_error}", flush=True)
                     # Backoff corto por combinación/proyecto; el próximo intento
                     # queda bajo control explícito del pool y la telemetría.
                     hasta = time.time() + 20.0
@@ -526,20 +544,26 @@ def consultar_gemini_con_pool(
                         _guardar_cooldowns_locked()
                     cooldowns_vistos.append(hasta)
                 elif any(code in msg_err for code in ("400", "INVALID_ARGUMENT")):
-                    registrar_error(
-                        proyecto, modelo, nombre_variable, api_key, status="http_400",
-                        elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
-                        prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
-                    )
+                    try:
+                        registrar_error(
+                            proyecto, modelo, nombre_variable, api_key, status="http_400",
+                            elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
+                            prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
+                        )
+                    except Exception as telemetry_error:
+                        print(f"[GEMINI TELEMETRIA ERROR] {telemetry_error}", flush=True)
                     # Error de prompt/solicitud: repetirlo con otras cuentas/modelos no lo corrige.
                     error_solicitud_fatal = True
                     break
                 else:
-                    registrar_error(
-                        proyecto, modelo, nombre_variable, api_key, status="error",
-                        elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
-                        prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
-                    )
+                    try:
+                        registrar_error(
+                            proyecto, modelo, nombre_variable, api_key, status="error",
+                            elapsed_ms=elapsed_ms, motivo=motivo, error=msg_err,
+                            prompt_chars=len(prompt), prompt_sha256=prompt_sha256,
+                        )
+                    except Exception as telemetry_error:
+                        print(f"[GEMINI TELEMETRIA ERROR] {telemetry_error}", flush=True)
                     if log_fn:
                         log_fn(
                             f"[GEMINI POOL] Error no recuperable para esta combinación "
