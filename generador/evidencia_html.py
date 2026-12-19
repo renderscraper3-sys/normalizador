@@ -34,7 +34,7 @@ def _walk_products(value: Any, found: list[dict], depth: int = 0) -> None:
         return
     if not isinstance(value, dict):
         return
-    types = {_compact(x).casefold() for x in _as_list(value.get("@type"))}
+    types = {_compact(x).rstrip("/").rsplit("/", 1)[-1].casefold() for x in _as_list(value.get("@type"))}
     if types & _PRODUCT_TYPES:
         product = {}
         for key in (
@@ -127,13 +127,17 @@ def _extraer_scrapling(html: str, url: str) -> dict:
                 metas[_compact(key, 80)] = _compact(val)
                 if len(metas) >= _MAX_FIELDS:
                     break
-        attrs = sorted({
-            _compact(key, 70).casefold()
-            for node in page.css("*")
-            for key in (getattr(node, "attrib", {}) or {}).keys()
-            if key.startswith(("data-", "itemprop"))
-            and any(k in key.casefold() for k in ("product", "brand", "price", "ean", "gtin", "sku"))
-        })[:30]
+        attrs = set()
+        for node in page.css(
+            "[itemprop], [itemscope], [data-product], [class*=product], [id*=product]"
+        )[:250]:
+            for key in (getattr(node, "attrib", {}) or {}).keys():
+                if key.startswith(("data-", "itemprop")) and any(
+                    k in key.casefold()
+                    for k in ("product", "brand", "price", "ean", "gtin", "sku")
+                ):
+                    attrs.add(_compact(key, 70).casefold())
+        attrs = sorted(attrs)[:30]
         return {
             "parser": "scrapling",
             "title": title,
