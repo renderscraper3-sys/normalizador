@@ -199,6 +199,12 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             "producto_probable",
         )
         self.assertEqual(
+            scraper_runner._clasificar_url_cola(
+                "https://store.example.com/dulce_de_leche_aireado_la_serenisima_x300_gr"
+            ),
+            "producto_probable",
+        )
+        self.assertEqual(
             scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),
             "ruta_p_ambigua",
         )
