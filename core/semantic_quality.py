@@ -172,23 +172,41 @@ def validar_campos_contra_evidencia(producto: Dict[str, Any], evidencia: Dict[st
     marcas = []
     categorias = []
     rutas: List[List[str]] = []
+    nombres_producto = {
+        normalizar_semantica(valor)
+        for valor in [
+            evidencia.get("h1"),
+            *(evidencia.get("jsonld_product_names") or []),
+            *[item.get("name") for item in (evidencia.get("jsonld_products") or []) if isinstance(item, dict)],
+        ]
+        if normalizar_semantica(valor)
+    }
     for item in evidencia.get("jsonld_products") or []:
         if item.get("brand"):
             marcas.append(str(item["brand"]))
         categoria = str(item.get("category") or "").strip()
         if categoria:
-            partes = [x.strip() for x in re.split(r"\s*(?:>|/|\\\\|»|›)\s*", categoria) if x.strip()]
+            partes = [
+                x.strip() for x in re.split(r"\s*(?:>|/|\\|»|›)\s*", categoria)
+                if x.strip() and normalizar_semantica(x) not in nombres_producto
+            ]
             if partes:
                 rutas.append(partes)
                 categorias.extend(partes)
     marcas.extend(evidencia.get("meta_brand") or [])
     marcas.extend(evidencia.get("specification_brand") or [])
     for categoria_meta in evidencia.get("meta_category") or []:
-        partes_meta = [x.strip() for x in re.split(r"\s*(?:>|/|»|›)\s*", str(categoria_meta)) if x.strip()]
+        partes_meta = [
+            x.strip() for x in re.split(r"\s*(?:>|/|»|›)\s*", str(categoria_meta))
+            if x.strip() and normalizar_semantica(x) not in nombres_producto
+        ]
         if partes_meta:
             rutas.append(partes_meta)
             categorias.extend(partes_meta)
-    breadcrumbs = [str(x).strip() for x in (evidencia.get("product_breadcrumbs") or []) if str(x).strip()]
+    breadcrumbs = [
+        str(x).strip() for x in (evidencia.get("product_breadcrumbs") or [])
+        if str(x).strip() and normalizar_semantica(x) not in nombres_producto
+    ]
     if breadcrumbs:
         rutas.append(breadcrumbs)
         categorias.extend(breadcrumbs)
@@ -201,6 +219,10 @@ def validar_campos_contra_evidencia(producto: Dict[str, Any], evidencia: Dict[st
     cat1 = normalizar_semantica(producto.get("cat1"))
     cat2 = normalizar_semantica(producto.get("cat2"))
     cats_norm = {normalizar_semantica(x) for x in categorias if normalizar_semantica(x)}
+    if cat1 and cat1 in nombres_producto:
+        motivos.append("CAT1_ES_NOMBRE_DE_PRODUCTO")
+    if cat2 and cat2 in nombres_producto:
+        motivos.append("CAT2_ES_NOMBRE_DE_PRODUCTO")
     if not cat1 or cat1 not in cats_norm:
         motivos.append("CAT1_SIN_EVIDENCIA_EN_TAXONOMIA_DE_FICHA")
     if not cat2 or cat2 not in cats_norm:
