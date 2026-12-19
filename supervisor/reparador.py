@@ -363,6 +363,38 @@ def probar_descubrimiento_sitemap_con_evidencia(
             "muestras": len(candidatas),
             "motivo": "El scraper no define extraer_sitemaps_o_links(xml, base_netloc).",
         }
+    try:
+        import ast
+        codigo = Path(ruta_py).read_text(encoding="utf-8", errors="replace")
+        arbol = ast.parse(codigo)
+        funcion_main = next(
+            (n for n in ast.walk(arbol) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "main"),
+            None,
+        )
+        llamadas_main = [
+            n for n in ast.walk(funcion_main)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Name)
+            and n.func.id == "extraer_sitemaps_o_links"
+        ] if funcion_main else []
+        if not llamadas_main:
+            return {
+                "evaluado": True, "ok": False, "urls_descubiertas": 0,
+                "muestras": len(candidatas),
+                "motivo": "main() no utiliza extraer_sitemaps_o_links; el parser no está conectado al crawler.",
+            }
+        if re.search(r"(?:DELETE\\s+FROM|DROP\\s+TABLE)\\s+urls_visitadas", codigo, re.IGNORECASE):
+            return {
+                "evaluado": True, "ok": False, "urls_descubiertas": 0,
+                "muestras": len(candidatas),
+                "motivo": "El parche altera el historial urls_visitadas, operación prohibida en una reparación sitemap-only.",
+            }
+    except Exception as exc:
+        return {
+            "evaluado": True, "ok": False, "urls_descubiertas": 0,
+            "muestras": len(candidatas),
+            "motivo": f"No se pudo inspeccionar el crawler: {type(exc).__name__}: {str(exc)[:140]}",
+        }
 
     def host_normalizado(valor: str) -> str:
         host = (urlsplit(str(valor or "")).hostname or "").lower()
@@ -370,6 +402,7 @@ def probar_descubrimiento_sitemap_con_evidencia(
 
     host_esperado = host_normalizado("https://" + str(dominio).strip())
     descubiertas = []
+    externas = []
     errores = []
     try:
         # Los helpers deben ser puros: bloquear requests para garantizar una prueba offline.
@@ -387,22 +420,28 @@ def probar_descubrimiento_sitemap_con_evidencia(
                     continue
                 for valor in urls:
                     url = str(valor or "").strip()
-                    if url.startswith(("http://", "https://")) and host_normalizado(url) == host_esperado:
+                    if not url.startswith(("http://", "https://")):
+                        externas.append(url or "(URL vacía/relativa)")
+                    elif host_normalizado(url) == host_esperado:
                         descubiertas.append(url)
+                    else:
+                        externas.append(url)
     except Exception as exc:
         errores.append(f"{type(exc).__name__}: {str(exc)[:140]}")
 
     unicas = list(dict.fromkeys(descubiertas))
     return {
         "evaluado": True,
-        "ok": bool(unicas),
+        "ok": bool(unicas) and not externas,
         "urls_descubiertas": len(unicas),
+        "urls_externas": len(externas),
         "muestras": len(candidatas),
         "urls_muestra": unicas[:8],
         "motivo": (
             "El parser descubrió URLs del mismo dominio desde el sitemap cacheado."
             if unicas else
-            "El parser no descubrió URLs del mismo dominio desde el sitemap cacheado. "
+            "El parser no descubrió URLs seguras del mismo dominio desde el sitemap cacheado. "
+            + (f"URLs externas/relativas rechazadas: {len(externas)}. " if externas else "")
             + "; ".join(errores[:3])
         ),
     }
