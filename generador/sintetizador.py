@@ -232,28 +232,31 @@ REGLAS OBLIGATORIAS:
    - Implementar obligatoriamente `def contar_productos_unicos(conn):` que ejecute exactamente `SELECT COUNT(DISTINCT ean) FROM productos` y devuelva el entero. Usar esa función en la condición real de corte del crawler cuando `--max-productos > 0`; no alcanza con definirla sin utilizarla.
    - Preferir INSERT ... ON CONFLICT DO UPDATE (o INSERT OR IGNORE cuando corresponda) y usar cursor.rowcount/consulta posterior para diferenciar alta, actualización y repetido. No incrementar el contador de productos únicos por un UPDATE o un duplicado.
 3. COBERTURA COMPLETA Y DISYUNTOR ANTI-BUCLE:
-   - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`) y agregar al final (`append`) URLs de producto del sitemap y categorías internas relevantes.
+   - No te limites a `url_muestra_1`: sembrar todas las URLs de muestra conocidas al frente (`appendleft`). Las fichas de producto descubiertas en sitemap o enlaces internos también deben entrar al frente (`appendleft`) para que una cola grande de categorías no las oculte. Agregar al final (`append`) categorías y paginación de navegación.
    - Patrón estructural obligatorio (adaptar los nombres a las variables reales y usar esta misma cola durante el rastreo):
      ```python
      cola_urls = deque()
      for url_muestra in urls_muestra:
          cola_urls.appendleft(url_muestra)
-     for url_descubierta in urls_descubiertas:
-         cola_urls.append(url_descubierta)
+     for url_producto in urls_producto_descubiertas:
+         cola_urls.appendleft(url_producto)
+     for url_navegacion in urls_categorias_y_paginacion:
+         cola_urls.append(url_navegacion)
      while cola_urls:
          url_actual = cola_urls.popleft()
      ```
-     No declarar una deque que solo contenga la URL de muestra: debe recibir descubrimientos reales de sitemap/categorías.
+     No declarar una deque que solo contenga URLs de muestra: debe recibir descubrimientos reales de sitemap/categorías. No colocar todas las URLs del sitemap en una cola FIFO sin distinguir fichas de navegación.
+   - Clasificar por estructura observada, no solo por literal `/producto/`: admitir rutas `/shop/product/...`, `/p/<slug>/<uuid-o-id>`, `/tienda/<slug-de-ficha>` y slugs de ficha en raíz cuando la evidencia del sitemap/radiografía los identifique como productos. No convertir una categoría en producto por el solo hecho de tener un slug.
    - Solo admitir URLs del mismo host. No recorrer filtros, búsquedas internas, login, carrito, cuenta, políticas, archivos, imágenes ni enlaces externos.
    - Limitar a 80 enlaces internos nuevos por página y evitar volver a encolar URLs ya visitadas o ya presentes en la cola.
    - Si `visitadas >= 150` y `guardadas == 0`, imprimir `[ANOMALIA_CERO_GUARDADAS]` y hacer `break`.
 4. SITEMAPS Y PAGINACIÓN:
-   - Implementar recorrido RECURSIVO de sitemapindex: parsear cada `<loc>`; si apunta a otro sitemap XML, agregarlo a una cola de sitemaps y procesarlo hasta agotar la cola, con set de visitados, mismo host normalizado (comparar hosts quitando `www.`), profundidad máxima 4 y máximo 40 archivos sitemap por dominio. En urlset, extraer URLs de producto y agregarlas a la cola principal. No filtrar únicamente URLs que contengan literalmente `/producto/` porque las tiendas usan rutas distintas.
+   - Implementar recorrido RECURSIVO de sitemapindex: parsear cada `<loc>`; si apunta a otro sitemap XML, agregarlo a una cola de sitemaps y procesarlo hasta agotar la cola, con set de visitados, mismo host normalizado (comparar hosts quitando `www.`), profundidad máxima 4 y máximo 40 archivos sitemap por dominio. En urlset, identificar fichas y agregarlas con prioridad al frente de la cola principal; agregar categorías y navegación al final. No filtrar únicamente URLs que contengan literalmente `/producto/` porque las tiendas usan rutas distintas.
    - Distinguir sitemapindex de urlset por sus elementos XML, no por el nombre del archivo. Resolver URLs relativas con `urljoin`, validar host antes de encolar y admitir sitemaps comprimidos `.xml.gz` con `gzip`.
    - Parsear XML con `xml.etree.ElementTree` usando el nombre local de cada tag (`tag.rsplit('}', 1)[-1]`) para soportar namespaces. Como fallback, usar una regex que admita prefijos XML opcionales en `loc`; nunca procesar sitemaps con `html.parser`.
    - Si todas las URLs de muestra ya figuran en `urls_visitadas` y la cola queda vacía, no finalizar sin trabajo: renovar el descubrimiento desde el sitemap raíz, recorrer sitemapindex anidados y sembrar URLs de producto nuevas. Registrar por separado sitemapindex sin hijos, urlset sin URLs y sitemap sin coincidencias del host.
    - `normalizar_url(u)` eliminando `#` y params basura (`utm_*`, `fbclid`, `gclid`, `orderby`, `order`, `dir`, `sort`, `limit`, `view`, `mode`, `filter*`, `filtro*`, `color`, `talle`, `size`, `min_price`, `max_price`), conservando solo estructurales (`p`, `page`, `pagina`, `offset`, `start`, `id`, `Pr`, `sku`, `categoria`).
-   - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Sembrar fichas/muestras al frente (`appendleft`) y agregar descubrimientos relevantes al final (`append`). Si la cola llega al límite, preservar primero las fichas de muestra y páginas de producto; descartar el resto de forma determinista.
+   - Limitar paginación <= 200, total de URLs visitadas <= 20.000 y cola pendiente <= 3.000. Nunca acumular miles de enlaces de una sola página. Mantener muestras y fichas de producto delante de categorías/paginación; el ejecutor también prioriza automáticamente rutas de producto reconocibles aunque el scraper las agregue con `append`. Si la cola llega al límite, desplazar primero URLs de navegación de menor prioridad y conservar las fichas.
 5. VELOCIDAD AIMD:
    - Con `--max-productos > 0`: `delay = 0.20` y cortar al llegar a `max_productos`.
    - Con `--max-productos == 0`: iniciar `delay = 0.45`, acelerar `max(0.06, round(delay * 0.85, 3))` cada 35 HTTP 200 seguidos; ante 429/403/503/timeout frenar `min(3.5, round(delay * 2.2, 3))` y esperar 10s.
@@ -267,7 +270,7 @@ REGLAS OBLIGATORIAS:
 
 
 REGLAS REFORZADAS CONTRA ERRORES HISTÓRICOS:
-8. La cola debe implementar prioridad REAL: sembrar URLs de muestra con appendleft() y descubrimientos/paginación con append(). Deben ser llamadas ejecutables, no comentarios.
+8. La cola debe implementar prioridad REAL: sembrar URLs de muestra y fichas de producto descubiertas con appendleft(); agregar categorías y paginación con append(). Deben ser llamadas ejecutables, no comentarios. El ejecutor aplica además prioridad automática a rutas de ficha reconocibles, pero no dependas de ese fallback para clasificar rutas particulares del comercio.
 9. Justificar selectores con evidencias de radiografía. Priorizar Product/Offer/brand/gtin en JSON-LD, meta itemprop, data-* y nodos cercanos al EAN. No asumir estructuras por plataforma.
 10. Si el EAN de referencia aparece en el HTML de la ficha, extraer ese producto; no devolver un producto genérico de una grilla.
 11. Buscar marca en JSON-LD, meta/itemprop, nodo explícito o especificaciones. No inferirla del nombre sin evidencia.
