@@ -128,8 +128,6 @@ def auditar_pendientes(
             flush=True,
         )
         totales["leidos"] += len(items)
-        for clave in ("aprobados", "rechazados", "revision"):
-            totales[clave] += resumen[clave[:-1] if clave.endswith("s") else clave] if False else 0
         totales["aprobados"] += resumen["aprobado"]
         totales["rechazados"] += resumen["rechazado"]
         totales["revision"] += resumen["revision"]
