@@ -451,6 +451,8 @@ class ScraperObservabilityTests(unittest.TestCase):
         self.assertIn("timeout=30.0", REGLAS_SCRAPER_PROMPT)
         self.assertIn("Cada PRAGMA debe ejecutarse en una llamada independiente", REGLAS_SCRAPER_PROMPT)
         self.assertIn("como máximo cada 10 productos", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("separar los candidatos y validar cada código individualmente", REGLAS_SCRAPER_PROMPT)
+        self.assertIn("PROHIBIDO usar `sku` como EAN o como fallback", REGLAS_SCRAPER_PROMPT)
         self.assertIn("solo aumenta después de un commit exitoso", REGLAS_SCRAPER_PROMPT)
 
     def test_generated_multi_pragma_execute_is_split_into_safe_statements(self):
