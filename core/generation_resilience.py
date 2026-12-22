@@ -83,7 +83,7 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
         )
     if "CSS_SELECTOR_INVALID" in texto:
         resultado += (
-            "\\n\\nCORRECCIÓN DE SELECTOR CSS (validación previa al crawling):\\n"
+            "\n\nCORRECCIÓN DE SELECTOR CSS (validación previa al crawling):\n"
             "El selector CSS literal indicado no compila con SoupSieve/BeautifulSoup. "
             "Revisa exactamente ese selector contra el HTML observado y corrige solo su sintaxis. "
             "Si un nombre de clase o ID contiene secuencias URL-encoded UTF-8 como %C3%B3, "
