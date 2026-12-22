@@ -287,27 +287,33 @@ def _extraer_resumen_html(html: str) -> Dict[str, Any]:
 
 
 def _es_candidata_producto(meta: Dict[str, Any], path: str) -> bool:
-    """Evita capturar categorías/institucionales como fichas por EANs visibles en grillas."""
+    """Evita capturar páginas de navegación por EANs de grilla y respeta evidencia estructurada."""
     if not isinstance(meta, dict):
         return False
-    clase_ruta = _clasificar_url_cola("https://evidencia.invalid" + (str(path or "/") if str(path or "/").startswith("/") else "/" + str(path)))
-    if clase_ruta in {
-        "pagina_institucional", "categoria_probable", "ruta_p_ambigua",
-        "ruta_tienda_ambigua", "ruta_productos_ambigua", "ruta_raiz_ambigua",
-        "paginacion", "filtro_o_faceta",
-    }:
+    ruta = str(path or "/")
+    if not ruta.startswith("/"):
+        ruta = "/" + ruta
+    clase_ruta = _clasificar_url_cola("https://evidencia.invalid" + ruta)
+
+    # Una ruta inequívocamente institucional o de categoría no es ficha de muestra.
+    if clase_ruta in {"pagina_institucional", "categoria_probable"}:
         return False
-    parece_producto_url = clase_ruta == "producto_probable"
-    return bool(
+
+    # El marcado Product/microdata/meta es evidencia de página, incluso si su ruta es atípica.
+    evidencia_producto = bool(
         int(meta.get("product_jsonld") or 0) > 0
         or int(meta.get("product_microdata") or 0) > 0
         or bool(meta.get("product_meta"))
         or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")))
-        or (
-            parece_producto_url
-            and bool(meta.get("h1"))
-            and int(meta.get("ean_like_values") or 0) > 0
-        )
+    )
+    if evidencia_producto:
+        return True
+
+    # Para una ruta no explícita, H1 + EAN aislado no alcanza: puede venir de una grilla.
+    return bool(
+        clase_ruta == "producto_probable"
+        and bool(meta.get("h1"))
+        and int(meta.get("ean_like_values") or 0) > 0
     )
 
 
