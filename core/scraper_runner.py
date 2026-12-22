@@ -305,12 +305,12 @@ def _es_candidata_producto(meta: Dict[str, Any], path: str) -> bool:
 
     # El marcado Product/microdata/meta prevalece sobre rutas genéricas de catálogo:
     # algunas tiendas publican fichas reales bajo /catalogo/<id>.
-    evidencia_producto = bool(
-        int(meta.get("product_jsonld") or 0) > 0
-        or int(meta.get("product_microdata") or 0) > 0
-        or bool(meta.get("product_meta"))
-        or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1"))
-    )
+    evidencia_producto = any((
+        int(meta.get("product_jsonld") or 0) > 0,
+        int(meta.get("product_microdata") or 0) > 0,
+        bool(meta.get("product_meta")),
+        int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")),
+    ))
     if evidencia_producto:
         return True
 
