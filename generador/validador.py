@@ -167,6 +167,48 @@ def verificar_nombres_no_definidos(
     return True, "OK"
 
 
+def verificar_selectores_css(
+    src: str, filename: str = "<scraper>"
+) -> Tuple[bool, str]:
+    """Compila selectores CSS literales antes del crawling para detectar sintaxis inválida."""
+    try:
+        tree = ast.parse(src, filename=filename)
+    except SyntaxError as exc:
+        return False, f"CSS_SELECTOR_AST_ERROR: {exc}"
+
+    selectores: List[Tuple[int, str]] = []
+    for nodo in ast.walk(tree):
+        if not isinstance(nodo, ast.Call) or not isinstance(nodo.func, ast.Attribute):
+            continue
+        if nodo.func.attr not in {"select", "select_one"}:
+            continue
+        valor = nodo.args[0] if nodo.args else next(
+            (kw.value for kw in nodo.keywords if kw.arg in {"selector", "selectors"}),
+            None,
+        )
+        if isinstance(valor, ast.Constant) and isinstance(valor.value, str):
+            selectores.append((nodo.lineno, valor.value))
+
+    if not selectores:
+        return True, "OK"
+
+    try:
+        import soupsieve
+    except ImportError as exc:
+        return False, f"CSS_SELECTOR_VALIDATION_UNAVAILABLE: {exc}"
+
+    for linea, selector in selectores:
+        try:
+            soupsieve.compile(selector)
+        except Exception as exc:
+            detalle = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+            return False, (
+                f"CSS_SELECTOR_INVALID: línea {linea}, selector {selector[:120]!r}: "
+                f"{detalle[:180]}"
+            )
+    return True, "OK"
+
+
 def verificar_fuente_ean_segura(src: str, filename: str = "<scraper>") -> Tuple[bool, str]:
     """Impide que un identificador SKU se use como si fuera un EAN/GTIN."""
     try:
@@ -265,6 +307,9 @@ def verificar_codigo_soporte_paginacion(src: str, filename: str = "<scraper>") -
     ok_nombres, msg_nombres = verificar_nombres_no_definidos(src, filename)
     if not ok_nombres:
         return False, msg_nombres
+    ok_selectores, msg_selectores = verificar_selectores_css(src, filename)
+    if not ok_selectores:
+        return False, msg_selectores
 
     try:
         tree = ast.parse(src, filename=filename)
