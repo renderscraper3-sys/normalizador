@@ -147,9 +147,9 @@ def _ruta_producto_explicita(path: str) -> bool:
             return bool(segmentos[2])
     if len(segmentos) == 3 and segmentos[0] in {"p", "products"}:
         identificador = segmentos[2]
-        return bool(re.fullmatch(r"(?:\\d{5,}|[0-9a-f]{8,}(?:-[0-9a-f]{4,})+)", identificador))
+        return bool(re.fullmatch(r"(?:\d{5,}|[0-9a-f]{8,}(?:-[0-9a-f]{4,})+)", identificador))
     if len(segmentos) == 2 and segmentos[0] == "p":
-        return bool(re.fullmatch(r"\\d{6,}", segmentos[1]))
+        return bool(re.fullmatch(r"\d{6,}", segmentos[1]))
     return False
 
 
@@ -179,7 +179,7 @@ def _clasificar_url_cola(url: str) -> str:
         r"(?:^|[-_/])(?:categorias?|category|categories|catalogo|catalog|"
         r"collections?|colecciones?|venta[-_]libre|productos?[-_]para|"
         r"marcas?|brands?|ofertas?|promociones?|busqueda|buscar|search|"
-        r filtros?|facetas?)(?:[-_/]|$)".replace(" ", ""),
+        r"filtros?|facetas?)(?:[-_/]|$)",
         path,
     ):
         return "categoria_probable"
