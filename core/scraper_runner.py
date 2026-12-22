@@ -149,7 +149,10 @@ def _ruta_producto_explicita(path: str) -> bool:
         identificador = segmentos[2]
         return bool(re.fullmatch(r"(?:\d{5,}|[0-9a-f]{8,}(?:-[0-9a-f]{4,})+)", identificador))
     if len(segmentos) == 2 and segmentos[0] == "p":
-        return bool(re.fullmatch(r"\d{6,}", segmentos[1]))
+        slug = segmentos[1]
+        if re.fullmatch(r"\d{6,}", slug):
+            return True
+        return bool(re.match(r"^(?:item|producto|product|articulo)-.+-\d{5,}$", slug))
     return False
 
 
@@ -295,19 +298,26 @@ def _es_candidata_producto(meta: Dict[str, Any], path: str) -> bool:
         ruta = "/" + ruta
     clase_ruta = _clasificar_url_cola("https://evidencia.invalid" + ruta)
 
-    # Una ruta inequívocamente institucional o de categoría no es ficha de muestra.
-    if clase_ruta in {"pagina_institucional", "categoria_probable"}:
+    # Una ruta institucional es una exclusión fuerte: no es ficha aunque contenga
+    # widgets globales, códigos de sucursal o marcado accidental.
+    if clase_ruta == "pagina_institucional":
         return False
 
-    # El marcado Product/microdata/meta es evidencia de página, incluso si su ruta es atípica.
+    # El marcado Product/microdata/meta prevalece sobre rutas genéricas de catálogo:
+    # algunas tiendas publican fichas reales bajo /catalogo/<id>.
     evidencia_producto = bool(
         int(meta.get("product_jsonld") or 0) > 0
         or int(meta.get("product_microdata") or 0) > 0
         or bool(meta.get("product_meta"))
-        or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")))
+        or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1"))
     )
     if evidencia_producto:
         return True
+
+    # Sin evidencia estructurada, una categoría/catálogo nunca se promueve por el EAN
+    # que aparezca en una grilla o por su H1 general.
+    if clase_ruta == "categoria_probable":
+        return False
 
     # Para una ruta no explícita, H1 + EAN aislado no alcanza: puede venir de una grilla.
     return bool(
