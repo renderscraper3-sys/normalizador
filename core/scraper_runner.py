@@ -152,7 +152,7 @@ def _ruta_producto_explicita(path: str) -> bool:
         slug = segmentos[1]
         if re.fullmatch(r"\d{6,}", slug):
             return True
-        return bool(re.match(r"^(?:item|producto|product|articulo)-.+-\d{5,}$", slug))
+        return bool(re.match(r"^(?:item|producto|product|articulo)(?:-[a-z0-9]+)*-\d{5,}$", slug))
     return False
 
 
