@@ -178,6 +178,10 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             scraper_runner._clasificar_url_cola("https://store.example.com/product/item"),
             "producto_probable",
         )
+        self.assertEqual(
+            scraper_runner._clasificar_url_cola("https://store.example.com/p/item-12345"),
+            "producto_probable",
+        )
 
     def test_product_detail_routes_cover_uuid_p_and_store_slug_patterns(self):
         self.assertEqual(
@@ -186,23 +190,25 @@ class SelectiveUrlQueueTests(unittest.TestCase):
             ),
             "producto_probable",
         )
+        # Los slugs largos bajo /tienda/ o en raíz no se adelantan solo por su forma.
+        # Pueden ser productos, campañas o navegación; permanecen en FIFO hasta obtener evidencia.
         self.assertEqual(
             scraper_runner._clasificar_url_cola(
                 "https://store.example.com/tienda/jean-paul-gaultier-classique-edt-x100ml"
             ),
-            "producto_probable",
+            "ruta_tienda_ambigua",
         )
         self.assertEqual(
             scraper_runner._clasificar_url_cola(
                 "https://store.example.com/talonario-congreso-recibi-mediano"
             ),
-            "producto_probable",
+            "ruta_raiz_ambigua",
         )
         self.assertEqual(
             scraper_runner._clasificar_url_cola(
                 "https://store.example.com/dulce_de_leche_aireado_la_serenisima_x300_gr"
             ),
-            "producto_probable",
+            "ruta_raiz_ambigua",
         )
         self.assertEqual(
             scraper_runner._clasificar_url_cola("https://store.example.com/p/revista"),

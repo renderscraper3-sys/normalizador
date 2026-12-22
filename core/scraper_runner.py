@@ -17,7 +17,8 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import unicodedata
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -124,52 +125,83 @@ def _extraer_url_cola(item: Any) -> str:
         return ""
 
 
+def _normalizar_ruta_clasificacion(path: str) -> str:
+    """Decodifica la ruta y quita diacríticos para clasificar slugs de forma estable."""
+    texto = unquote(str(path or "/"), errors="replace").casefold()
+    texto = unicodedata.normalize("NFKD", texto)
+    return "".join(caracter for caracter in texto if not unicodedata.combining(caracter))
+
+
+def _ruta_producto_explicita(path: str) -> bool:
+    """True solo para gramáticas de ficha con confianza suficiente para adelantar la cola."""
+    segmentos = [
+        parte for parte in _normalizar_ruta_clasificacion(path).strip("/").split("/")
+        if parte
+    ]
+    if len(segmentos) >= 2 and segmentos[0] in {"producto", "product", "articulo", "item"}:
+        return bool(segmentos[1]) and segmentos[1] not in {
+            "categoria", "categorias", "category", "catalogo", "marcas", "ofertas"
+        }
+    if len(segmentos) >= 3 and segmentos[0] in {"shop", "tienda"}:
+        if segmentos[1] in {"producto", "product", "articulo", "item"}:
+            return bool(segmentos[2])
+    if len(segmentos) == 3 and segmentos[0] in {"p", "products"}:
+        identificador = segmentos[2]
+        return bool(re.fullmatch(r"(?:\d{5,}|[0-9a-f]{8,}(?:-[0-9a-f]{4,})+)", identificador))
+    if len(segmentos) == 2 and segmentos[0] == "p":
+        slug = segmentos[1]
+        if re.fullmatch(r"\d{6,}", slug):
+            return True
+        return bool(re.match(r"^(?:item|producto|product|articulo)(?:-[a-z0-9]+)*-\d{5,}$", slug))
+    return False
+
+
 def _clasificar_url_cola(url: str) -> str:
-    """Clasifica rutas frecuentes de fichas sin confundirlas con rutas /p ambiguas."""
+    """Clasifica confianza de ruta; solo fichas explícitas reciben prioridad automática."""
     try:
-        partes = urlsplit(url)
-        path = partes.path.lower()
-        query = partes.query.lower()
+        partes = urlsplit(str(url or ""))
+        path = _normalizar_ruta_clasificacion(partes.path)
+        query = partes.query.casefold()
     except ValueError:
         return "url_invalida"
-    if re.search(r"/(?:producto|productos|product|products|articulo|articulos|item|items)(?:/|$)", path):
+
+    if _ruta_producto_explicita(path):
         return "producto_probable"
-    # Varias tiendas usan /p/<slug>/<uuid> o /p/<slug>/<id>, no /producto/.
-    if re.search(r"/p/[^/]+/(?:[0-9a-f-]{8,}|\d{3,})(?:/|$)", path):
-        return "producto_probable"
-    if re.search(r"/p/(?:\d+|[^/]+[-_](?:\d{3,}|[0-9a-f]{8,}))(?:/|$)", path):
-        return "producto_probable"
-    if re.search(r"/p/[^/]+(?:/|$)", path):
-        return "ruta_p_ambigua"
-    segmentos = [segmento for segmento in path.strip("/").split("/") if segmento]
-    # WooCommerce y tiendas propias suelen publicar fichas bajo /tienda/<slug>.
-    if (
-        len(segmentos) == 2
-        and segmentos[0] in {"tienda", "shop"}
-        and len(segmentos[1]) >= 18
-        and segmentos[1].count("-") >= 2
+
+    # Rutas institucionales conocidas nunca deben desplazar fichas de producto.
+    if re.search(
+        r"(?:^|[-_/])(?:sucursales?|obras?[-_]sociales?|quienes[-_]somos|"
+        r"sobre[-_]nosotros|contacto|contact|about|mi[-_]cuenta|my[-_]account|"
+        r"login|register|carrito|cart|checkout)(?:[-_/]|$)",
+        path,
     ):
-        return "producto_probable"
-    # Algunos catálogos usan el slug de la ficha directamente en la raíz.
-    # Es una prioridad de navegación, no una señal suficiente para guardar productos.
-    reservadas = {
-        "about", "contacto", "contact", "blog", "carrito", "cart", "checkout",
-        "mi-cuenta", "my-account", "login", "register", "politica-de-privacidad",
-        "terminos-y-condiciones", "preguntas-frecuentes",
-    }
-    if (
-        len(segmentos) == 1
-        and segmentos[0] not in reservadas
-        and len(segmentos[0]) >= 24
-        and (segmentos[0].count("-") >= 3 or segmentos[0].count("_") >= 2)
+        return "pagina_institucional"
+
+    # Indicadores de categoría/catálogo: son navegación, aunque el slug tenga números.
+    if re.search(
+        r"(?:^|[-_/])(?:categorias?|category|categories|catalogo|catalog|"
+        r"collections?|colecciones?|venta[-_]libre|productos?[-_]para|"
+        r"marcas?|brands?|ofertas?|promociones?|busqueda|buscar|search|"
+        r"filtros?|facetas?)(?:[-_/]|$)",
+        path,
     ):
-        return "producto_probable"
+        return "categoria_probable"
+
     if re.search(r"(?:page|pagina|paged|offset|p)=", query):
         return "paginacion"
     if re.search(r"(?:filter|filtro|brand|marca|sort|orden|facet|atributo)=", query):
         return "filtro_o_faceta"
-    if re.search(r"/(?:categoria|category|cat|catalogo|collections?)(?:/|$)", path):
-        return "categoria_probable"
+
+    segmentos = [segmento for segmento in path.strip("/").split("/") if segmento]
+    if segmentos and segmentos[0] == "p":
+        return "ruta_p_ambigua"
+    if segmentos and segmentos[0] in {"shop", "tienda"}:
+        return "ruta_tienda_ambigua"
+    if segmentos and segmentos[0] in {"productos", "products"}:
+        return "ruta_productos_ambigua"
+    # Los slugs largos en raíz no demuestran que sean fichas: también pueden ser campañas.
+    if len(segmentos) == 1 and len(segmentos[0]) >= 24:
+        return "ruta_raiz_ambigua"
     return "otra"
 
 
@@ -258,23 +290,40 @@ def _extraer_resumen_html(html: str) -> Dict[str, Any]:
 
 
 def _es_candidata_producto(meta: Dict[str, Any], path: str) -> bool:
-    """Evita marcar home, categorías y cuenta como fichas por EANs de grillas."""
+    """Evita capturar páginas de navegación por EANs de grilla y respeta evidencia estructurada."""
     if not isinstance(meta, dict):
         return False
-    parece_producto_url = bool(re.search(
-        r"/(?:producto|product|articulo|item|p)/|/(?:producto|product|articulo)-",
-        str(path or "").lower(),
+    ruta = str(path or "/")
+    if not ruta.startswith("/"):
+        ruta = "/" + ruta
+    clase_ruta = _clasificar_url_cola("https://evidencia.invalid" + ruta)
+
+    # Una ruta institucional es una exclusión fuerte: no es ficha aunque contenga
+    # widgets globales, códigos de sucursal o marcado accidental.
+    if clase_ruta == "pagina_institucional":
+        return False
+
+    # El marcado Product/microdata/meta prevalece sobre rutas genéricas de catálogo:
+    # algunas tiendas publican fichas reales bajo /catalogo/<id>.
+    evidencia_producto = any((
+        int(meta.get("product_jsonld") or 0) > 0,
+        int(meta.get("product_microdata") or 0) > 0,
+        bool(meta.get("product_meta")),
+        int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")),
     ))
+    if evidencia_producto:
+        return True
+
+    # Sin evidencia estructurada, una categoría/catálogo nunca se promueve por el EAN
+    # que aparezca en una grilla o por su H1 general.
+    if clase_ruta == "categoria_probable":
+        return False
+
+    # Para una ruta no explícita, H1 + EAN aislado no alcanza: puede venir de una grilla.
     return bool(
-        int(meta.get("product_jsonld") or 0) > 0
-        or int(meta.get("product_microdata") or 0) > 0
-        or bool(meta.get("product_meta"))
-        or (int(meta.get("gtin_itemprop") or 0) > 0 and bool(meta.get("h1")))
-        or (
-            parece_producto_url
-            and bool(meta.get("h1"))
-            and int(meta.get("ean_like_values") or 0) > 0
-        )
+        clase_ruta == "producto_probable"
+        and bool(meta.get("h1"))
+        and int(meta.get("ean_like_values") or 0) > 0
     )
 
 

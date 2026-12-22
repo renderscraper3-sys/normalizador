@@ -81,6 +81,17 @@ def construir_feedback_generacion(error: object, logs: str = "") -> str:
             "No cambies selectores, extracción, paginación, persistencia ni arquitectura si no están relacionados. "
             "Vuelve a comprobar que el archivo completo compila y que todos los nombres referenciados existen."
         )
+    if "CSS_SELECTOR_INVALID" in texto:
+        resultado += (
+            "\n\nCORRECCIÓN DE SELECTOR CSS (validación previa al crawling):\n"
+            "El selector CSS literal indicado no compila con SoupSieve/BeautifulSoup. "
+            "Revisa exactamente ese selector contra el HTML observado y corrige solo su sintaxis. "
+            "Si un nombre de clase o ID contiene secuencias URL-encoded UTF-8 como %C3%B3, "
+            "usa el carácter Unicode literal que aparece en el atributo HTML (por ejemplo, ó); "
+            "no conviertas a percent-encoding los tokens CSS. Conserva %XX dentro de valores "
+            "de atributos entre comillas únicamente cuando el HTML realmente contenga esos caracteres. "
+            "No cambies el resto del extractor, la cola, la paginación ni la persistencia."
+        )
     if "NO_PAGINATION_SIGNAL" in texto:
         resultado += (
             "\n\nCORRECCIÓN DE PAGINACIÓN:\n"

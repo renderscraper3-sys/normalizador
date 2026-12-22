@@ -556,6 +556,10 @@ class ScraperObservabilityTests(unittest.TestCase):
             {"product_microdata": 1, "h1": "Producto"},
             "/catalogo/item-123/",
         ))
+        self.assertFalse(scraper_runner._es_candidata_producto(
+            {"h1": "Sucursales", "ean_like_values": 5},
+            "/p/sucursales-1350",
+        ))
 
     def test_sitemap_xml_summary_supports_namespaced_loc_elements(self):
         xml = (
