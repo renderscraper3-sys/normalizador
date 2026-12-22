@@ -15,6 +15,7 @@ class ClasificacionGlobalUrlsTests(unittest.TestCase):
             "https://tienda.example/shop/product/crema",
             "https://tienda.example/tienda/producto/crema",
             "https://tienda.example/p/crema-hidratante/123456",
+            "https://tienda.example/p/item-12345",
             "https://tienda.example/p/crema-hidratante/67f3a2b1-6a10-4b14-8c0f-123456789abc",
         )
         for url in casos:
