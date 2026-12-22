@@ -203,8 +203,8 @@ def verificar_selectores_css(
         except Exception as exc:
             detalle = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
             return False, (
-                f"CSS_SELECTOR_INVALID: línea {linea}, selector {selector[:120]!r}: "
-                f"{detalle[:180]}"
+                f"CSS_SELECTOR_INVALID: {filename}: línea {linea}, "
+                f"selector {selector[:120]!r}: {detalle[:180]}"
             )
     return True, "OK"
 
