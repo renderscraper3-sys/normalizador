@@ -54,6 +54,13 @@ class ClasificacionGlobalUrlsTests(unittest.TestCase):
                 "/ficha/identificador-no-estandar",
             )
         )
+        # La ruta no gana prioridad, pero Product JSON-LD sigue siendo evidencia suficiente.
+        self.assertTrue(
+            _es_candidata_producto(
+                {"product_jsonld": 1},
+                "/shop/crema-hidratante-natural",
+            )
+        )
 
 
 class ValidacionEstaticaSelectoresCssTests(unittest.TestCase):
